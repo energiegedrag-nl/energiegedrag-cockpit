@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, explain } from "../api";
 import { campaignPageUrl, DEFAULT_LANGUAGE, fromDateInput, LANGUAGES } from "../format";
+import { getThemePreference } from "../preferences";
 import { t } from "../preferences";
 
 export function NewCampaignPage() {
@@ -113,7 +114,7 @@ export function NewCampaignPage() {
         <p className="small muted">
           {t("De app opent", "The app opens")} <code>{t("<deze URL>", "<this URL>")}/info/</code>, <code>/faq/</code> {t("en", "and")}{" "}
           <code>/privacy/</code> {t("met de taal erachter, hier", "followed by the language, here")}{" "}
-          <a href={campaignPageUrl(infoURL, "info", language)} target="_blank" rel="noreferrer" className="mono">
+          <a href={campaignPageUrl(infoURL, "info", language, getThemePreference())} target="_blank" rel="noreferrer" className="mono">
             {campaignPageUrl(infoURL, "info", language)}
           </a>
           .{" "}

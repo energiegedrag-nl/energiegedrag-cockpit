@@ -54,5 +54,6 @@ describe("campaignPageUrl", () => {
       "https://manuals.example.org/campaigns/proef-2026/info/nl-NL/",
     );
     expect(campaignPageUrl(" https://m.org/campaigns/generic/ ", "faq")).toBe("https://m.org/campaigns/generic/faq/");
+    expect(campaignPageUrl("https://m.org/campaigns/x", "privacy", "en-US", "dark")).toBe("https://m.org/campaigns/x/privacy/en-US/?theme=dark");
   });
 });
