@@ -42,7 +42,7 @@ describe("in English", () => {
     setLanguagePreference("en");
     expect(ago(now - 30, now)).toBe("just now");
     expect(ago(now - 5 * 3600, now)).toBe("5 hours ago");
-    expect(ago(now - 86400, now)).toBe("1 day ago");
+    expect(ago(now - 86400 * 1.6, now)).toBe("2 days ago");
     expect(durationLabel("P2DT1H")).toBe("2 days 1 hour");
     setLanguagePreference("nl");
   });
