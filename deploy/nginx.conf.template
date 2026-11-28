@@ -46,7 +46,31 @@ server {
         access_log off;
     }
 
-    # Token check for the route above: 2xx from the API = valid admin token, 401/403 = refused.
+    # "Handleidingen" on the overview: which version the manual server serves, and "Nu bijwerken" (fetch the manuals
+    # again). Same admin-token check; nginx adds the manual server's own token (needforheat-manual-server,
+    # NFH_ADMIN_ADDR and NFH_ADMIN_TOKEN). Through a variable, so the Cockpit starts without a manual server (502).
+    location = /manuals-admin/status {
+        limit_except GET { deny all; }
+        auth_request /_admin_check;
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $manuals_upstream ${MANUALS_UPSTREAM};
+        proxy_pass $manuals_upstream/admin/status;
+        proxy_set_header Authorization "Bearer ${MANUALS_ADMIN_TOKEN}";
+        access_log off;
+    }
+
+    location = /manuals-admin/reload {
+        limit_except POST { deny all; }
+        auth_request /_admin_check;
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $manuals_upstream ${MANUALS_UPSTREAM};
+        proxy_pass $manuals_upstream/admin/reload;
+        proxy_set_header Authorization "Bearer ${MANUALS_ADMIN_TOKEN}";
+        proxy_read_timeout 360s; # cloning the manuals and firmware repositories again takes a while
+        access_log off;
+    }
+
+    # Token check for the routes above: 2xx from the API = valid admin token, 401/403 = refused.
     location = /_admin_check {
         internal;
         proxy_method GET;
