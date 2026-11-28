@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, explain } from "../api";
 import { campaignStateLabel, formatDate, formatDateTime } from "../format";
+import { ManualsPanel } from "./ManualsPanel";
 
 export function OverviewPage() {
   const overview = useQuery({ queryKey: ["overview"], queryFn: () => api.overview() });
@@ -98,6 +99,7 @@ export function OverviewPage() {
           )}
           <p className="hint">Apps, apparaattypes en lijsten maak je nu nog via de beheer-API van needforheat-server-api; dat komt in een volgende versie in de Cockpit.</p>
         </div>
+        <ManualsPanel />
       </section>
     </>
   );

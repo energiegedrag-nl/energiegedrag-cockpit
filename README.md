@@ -46,6 +46,7 @@ On a NeedForHeat server, deploy the stack `cockpit/<env>` from [needforheat-serv
    docker run -d --name firmware-mirror -v firmware:/firmware energiegedrag-firmware-mirror
    ```
    It mirrors the releases of the NeedForHeat firmware repositories every 6 hours (`FIRMWARE_REPOS`, `MIRROR_INTERVAL`), checks each zip against the SHA-256 GitHub reports, derives the flash offsets from the bootloader header, the `sdkconfig` at the release tag and the partition table, and refuses builds with secure boot or flash encryption.
+   For "Handleidingen › Nu bijwerken" on the overview, start [needforheat-manual-server](https://github.com/energiegedrag-nl/needforheat-manual-server) with `NFH_ADMIN_ADDR=:8081` and `NFH_ADMIN_TOKEN`, and give the Cockpit `MANUALS_UPSTREAM` (default `http://needforheat-manual-server:8081`) and the same `MANUALS_ADMIN_TOKEN`. nginx only passes the request on after the API accepted the admin token.
 4. Publish it **only on the LAN or via a VPN** (a reverse-proxy rule that admits local addresses only), for example as `cockpit.energiegedrag.nl`. The public API route must not pass `/admin`.
 5. Open the Cockpit and paste the admin token. It is kept in `sessionStorage` and is gone when the tab closes.
 
