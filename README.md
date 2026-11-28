@@ -52,6 +52,9 @@ On a NeedForHeat server, deploy the stack `cockpit/<env>` from [needforheat-serv
 
 nginx serves the Cockpit and proxies `/api/` to the API, so browser and API share one origin (no CORS) and the token is only sent to that host.
 
+### Your own brand
+The Cockpit takes its name and colours from [`brand.json`](brand.json): the same file as `apps/expo/brand.json` in [needforheat-gearup-app](https://github.com/energiegedrag-nl/needforheat-gearup-app) (see its `BRANDING.md`) and `brand.json` in [needforheat-manuals](https://github.com/energiegedrag-nl/needforheat-manuals). Copy that file here and rebuild; app, manual pages and Cockpit then look alike, in light and dark mode. The header reads "`<name>` Cockpit". [`src/brand.ts`](src/brand.ts) turns the palettes into the CSS variables of [`src/styles.css`](src/styles.css); state colours (on time, waiting, late) are derived from `success`, `warning` and `error`. `npm test` fails when a brand gives text too little contrast.
+
 ## Developing
 
 ### Prerequisites

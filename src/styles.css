@@ -1,45 +1,9 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
-/* Energiegedrag Cockpit. Calm working surface; colour only for state (ok / waiting / late / missing). */
+/* The Cockpit. Calm working surface in the brand's colours; colour only for state (ok / waiting / late / missing). */
 :root {
-  --bg: #f5f6f4;
-  --panel: #ffffff;
-  --fg: #1d2421;
-  --muted: #5f6b66;
-  --line: #dde2df;
-  --accent: #1f6f5c;
-  --accent-fg: #ffffff;
-  --ok: #2e7d4f;
-  --ok-bg: #e4f2e9;
-  --wait: #8a6d1d;
-  --wait-bg: #f7efd6;
-  --late: #b3261e;
-  --late-bg: #fbe4e2;
-  --missing: #6b7470;
-  --missing-bg: #eceeed;
-  --radius: 8px;
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Colours come from brand.json (src/brand.ts puts them in the page, light and dark); only sizes here. */
+  --radius: 12px;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141917;
-    --panel: #1c2320;
-    --fg: #e6ebe8;
-    --muted: #9aa7a1;
-    --line: #2e3833;
-    --accent: #4fb596;
-    --accent-fg: #0d1512;
-    --ok: #6fd19a;
-    --ok-bg: #1b3326;
-    --wait: #e2c26a;
-    --wait-bg: #3a3119;
-    --late: #ff8a80;
-    --late-bg: #43201d;
-    --missing: #a3aca8;
-    --missing-bg: #262d2a;
-    color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -62,7 +26,7 @@ code, .mono { font-family: var(--mono); }
   padding: 12px max(16px, 3vw); background: var(--panel); border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--fg); text-decoration: none; }
-.brand-mark { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--ok) 0 60%, var(--wait) 60% 85%, var(--late) 85%); }
+.brand-mark { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--brand-primary), var(--brand-mid) 55%, var(--brand-accent)); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) inset, 0 2px 8px color-mix(in srgb, var(--brand-accent) 35%, transparent); }
 .topnav { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
 .topnav a { color: var(--muted); text-decoration: none; }
 .topnav a[aria-current="page"] { color: var(--fg); font-weight: 600; }
@@ -80,15 +44,15 @@ details[open] summary { margin-bottom: 10px; }
 
 button, .button {
   font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
-  padding: 6px 14px; border-radius: 6px; cursor: pointer; text-decoration: none; display: inline-block;
+  padding: 7px 16px; border-radius: 10px; cursor: pointer; text-decoration: none; display: inline-block;
 }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
-.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); font-weight: 500; }
 button.link { border: none; background: none; color: var(--accent); padding: 0; text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 label { display: block; font-weight: 600; font-size: 0.9em; margin: 10px 0 4px; }
-input, select { font: inherit; width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+input, select { font: inherit; width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); }
 input[type="number"] { width: 6em; }
 .row { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
 .row > div { flex: 1 1 160px; }
@@ -148,7 +112,7 @@ label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400
 label.check input { width: auto; margin-top: 4px; }
 .warning { color: var(--wait); background: var(--wait-bg); padding: 8px 12px; border-radius: var(--radius); }
 .progress-block { display: grid; gap: 8px; max-width: 520px; }
-progress { width: 100%; height: 12px; accent-color: var(--accent); }
+progress { width: 100%; height: 12px; accent-color: var(--primary); }
 .actions { margin-top: 12px; }
 .log { margin-top: 16px; }
 .log h3 { margin: 12px 0 4px; }
@@ -160,7 +124,14 @@ progress { width: 100%; height: 12px; accent-color: var(--accent); }
 .device-label-text { display: grid; gap: 2px; line-height: 1.3; }
 .device-label-name { font-size: 1.15rem; font-weight: 700; }
 
-.login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+.login {
+  min-height: 100vh; display: grid; place-items: center; padding: 16px;
+  background-color: var(--brand-backdrop);
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--brand-accent) 45%, transparent), transparent 50%),
+    linear-gradient(135deg, var(--brand-backdrop), var(--brand-deep) 55%, var(--brand-primary));
+}
+.login-panel { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .login-panel { width: min(440px, 100%); display: grid; gap: 4px; }
 .login-panel .primary { margin-top: 10px; }
 
@@ -178,7 +149,7 @@ progress { width: 100%; height: 12px; accent-color: var(--accent); }
 .progress-numbers { display: flex; gap: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .progress-numbers strong { color: inherit; }
 .bar { position: relative; height: 14px; border-radius: 7px; background: var(--line); overflow: hidden; }
-.bar-fill { position: relative; height: 100%; background: var(--accent); transition: width 0.4s ease; overflow: hidden; }
+.bar-fill { position: relative; height: 100%; background: linear-gradient(90deg, var(--primary), var(--brand-accent)); transition: width 0.4s ease; overflow: hidden; }
 /* Shimmer: a light band that keeps moving, so a slow or stalled transfer does not look like a frozen page. */
 .bar-fill::after {
   content: ""; position: absolute; inset: 0;

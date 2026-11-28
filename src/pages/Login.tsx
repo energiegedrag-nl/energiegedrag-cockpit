@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 import { useState, type FormEvent } from "react";
 import { api, explain } from "../api";
+import { COCKPIT_NAME } from "../brand";
 
 export function Login({ onLogin }: { onLogin: (token: string) => void }) {
   const [token, setToken] = useState("");
@@ -26,7 +27,7 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
   return (
     <main className="login">
       <form className="panel login-panel" onSubmit={submit}>
-        <h1>Energiegedrag Cockpit</h1>
+        <h1>{COCKPIT_NAME}</h1>
         <p className="muted">
           Campagnes van NeedForHeat opzetten, deelnemers uitnodigen en volgen of hun data binnenkomt.
         </p>

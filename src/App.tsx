@@ -8,6 +8,7 @@ import { CampaignPage } from "./pages/CampaignPage";
 import { NewCampaignPage } from "./pages/NewCampaignPage";
 import { FlashStationPage } from "./pages/FlashStationPage";
 import { InventoryDevicePage, InventoryPage } from "./pages/InventoryPage";
+import { COCKPIT_NAME } from "./brand";
 
 type Route =
   | { page: "overview" }
@@ -71,7 +72,7 @@ export function App() {
       <header className="topbar">
         <a href="#/" className="brand">
           <span className="brand-mark" aria-hidden="true" />
-          Energiegedrag Cockpit
+          {COCKPIT_NAME}
         </a>
         <nav className="topnav">
           <a href="#/" aria-current={route.page === "overview" ? "page" : undefined}>

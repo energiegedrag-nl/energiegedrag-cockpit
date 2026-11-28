@@ -5,6 +5,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { ApiError, setToken } from "./api";
 import "./styles.css";
+import { applyBrand } from "./brand";
+
+applyBrand();
 
 const queryClient = new QueryClient({
   defaultOptions: {
