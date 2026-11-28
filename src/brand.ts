@@ -63,11 +63,16 @@ export function brandCss(): string {
     vars(cockpitVariables(brand.light), "  "),
     "  color-scheme: light;",
     "}",
+    // The computer's mode, unless the researcher chose light or dark (data-theme on <html>, preferences.ts).
     "@media (prefers-color-scheme: dark) {",
-    "  :root {",
+    '  :root:not([data-theme="light"]) {',
     vars(cockpitVariables(brand.dark), "    "),
     "    color-scheme: dark;",
     "  }",
+    "}",
+    ':root[data-theme="dark"] {',
+    vars(cockpitVariables(brand.dark), "  "),
+    "  color-scheme: dark;",
     "}",
   ].join("\n");
 }

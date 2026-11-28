@@ -9,6 +9,8 @@ import { NewCampaignPage } from "./pages/NewCampaignPage";
 import { FlashStationPage } from "./pages/FlashStationPage";
 import { InventoryDevicePage, InventoryPage } from "./pages/InventoryPage";
 import { COCKPIT_NAME } from "./brand";
+import { Preferences } from "./pages/Preferences";
+import { language, setLanguagePreference, getLanguagePreference, t } from "./preferences";
 
 type Route =
   | { page: "overview" }
@@ -32,6 +34,8 @@ function parseRoute(hash: string): Route {
 export function App() {
   const [token, setTokenState] = useState(getToken());
   const [route, setRoute] = useState(parseRoute(location.hash));
+  // Changing the language draws every page again (key below).
+  const [lang, setLang] = useState(language());
   const queryClient = useQueryClient();
   const kluis = useQuery({ queryKey: ["kluis-url"], queryFn: kluisUrl, staleTime: Infinity, refetchInterval: false }).data;
 
@@ -41,21 +45,29 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => setRoute(parseRoute(location.hash));
+    // Following the computer: its language can change while the Cockpit is open.
+    const onLanguageChange = () => {
+      if (getLanguagePreference() === "system") setLang(setLanguagePreference("system"));
+    };
+    window.addEventListener("languagechange", onLanguageChange);
     const onLogout = () => setTokenState(null);
     window.addEventListener("hashchange", onHash);
     window.addEventListener("cockpit:logout", onLogout);
     return () => {
       window.removeEventListener("hashchange", onHash);
       window.removeEventListener("cockpit:logout", onLogout);
+      window.removeEventListener("languagechange", onLanguageChange);
     };
   }, []);
 
   if (!token) {
     return (
       <Login
-        onLogin={(t) => {
-          setToken(t);
-          setTokenState(t);
+        key={lang}
+        preferences={<Preferences onLanguage={setLang} />}
+        onLogin={(token) => {
+          setToken(token);
+          setTokenState(token);
         }}
       />
     );
@@ -76,28 +88,29 @@ export function App() {
         </a>
         <nav className="topnav">
           <a href="#/" aria-current={route.page === "overview" ? "page" : undefined}>
-            Campagnes
+            {t("Campagnes", "Campaigns")}
           </a>
           <a href="#/nieuw" aria-current={route.page === "new" ? "page" : undefined}>
-            Nieuwe campagne
+            {t("Nieuwe campagne", "New campaign")}
           </a>
           <a href="#/flashstation" aria-current={route.page === "flash" ? "page" : undefined}>
-            Flashstation
+            {t("Flashstation", "Flash station")}
           </a>
           <a href="#/voorraad" aria-current={route.page === "inventory" || route.page === "device" ? "page" : undefined}>
-            Voorraad
+            {t("Voorraad", "Inventory")}
           </a>
           {kluis && (
-            <a href={kluis} target={KLUIS_TAB} onClick={(e) => openTab(e, kluis, KLUIS_TAB)} className="kluis-link" title="Persoonsgegevens van proefpersonen: versleuteld, alleen op je eigen apparaat">
-              Lokale kluis
+            <a href={kluis} target={KLUIS_TAB} onClick={(e) => openTab(e, kluis, KLUIS_TAB)} className="kluis-link" title={t("Persoonsgegevens van proefpersonen: versleuteld, alleen op je eigen apparaat", "Personal data of participants: encrypted, only on your own device")}>
+              {t("Lokale kluis", "Local vault")}
             </a>
           )}
           <button type="button" className="link" onClick={logout}>
-            Uitloggen
+            {t("Uitloggen", "Log out")}
           </button>
+          <Preferences onLanguage={setLang} />
         </nav>
       </header>
-      <main className="content">
+      <main className="content" key={lang}>
         {route.page === "overview" && <OverviewPage />}
         {route.page === "campaign" && <CampaignPage id={route.id} />}
         {route.page === "new" && <NewCampaignPage />}

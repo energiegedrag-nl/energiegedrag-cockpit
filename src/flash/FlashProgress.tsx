@@ -2,6 +2,7 @@
 // Progress in the style of tqdm: percentage, elapsed time and estimated time left, with a shimmer on the bar that shows
 // the page is alive, and a clear "waiting for the device" when progress stalls (at 115200 baud flashing takes minutes).
 import { useEffect, useRef, useState } from "react";
+import { t } from "../preferences";
 
 const STALL_MS = 4000;
 
@@ -45,8 +46,14 @@ export function FlashProgress({ what, fraction }: { what: string; fraction?: num
         <span>{what}…</span>
         <span className="progress-numbers">
           {!indeterminate && <strong>{Math.floor(f * 100)}%</strong>}
-          <span>{clock(elapsed)} verstreken</span>
-          {left !== null && <span>nog ±{clock(left)}</span>}
+          <span>
+            {clock(elapsed)} {t("verstreken", "elapsed")}
+          </span>
+          {left !== null && (
+            <span>
+              {t(`nog ±${clock(left)}`, `about ${clock(left)} left`)}
+            </span>
+          )}
         </span>
       </div>
       <div
@@ -60,9 +67,12 @@ export function FlashProgress({ what, fraction }: { what: string; fraction?: num
       </div>
       <div className="small muted">
         {stalled
-          ? `Wacht op de module… (${Math.round(stalledMs / 1000)} s geen voortgang; de pagina werkt nog)`
+          ? t(
+              `Wacht op de module… (${Math.round(stalledMs / 1000)} s geen voortgang; de pagina werkt nog)`,
+              `Waiting for the module… (${Math.round(stalledMs / 1000)} s without progress; the page still works)`,
+            )
           : indeterminate
-            ? "Bezig; de voortgang verschijnt zodra het schrijven begint."
+            ? t("Bezig; de voortgang verschijnt zodra het schrijven begint.", "Working; progress appears as soon as writing starts.")
             : " "}
       </div>
     </div>

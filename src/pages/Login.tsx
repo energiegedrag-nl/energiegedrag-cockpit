@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: EUPL-1.2
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { api, explain } from "../api";
 import { COCKPIT_NAME } from "../brand";
+import { t } from "../preferences";
 
-export function Login({ onLogin }: { onLogin: (token: string) => void }) {
+export function Login({ onLogin, preferences }: { onLogin: (token: string) => void; preferences?: ReactNode }) {
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const t = token.trim();
-    if (!t) return;
+    const value = token.trim();
+    if (!value) return;
     setBusy(true);
     setError(null);
     try {
-      await api.overview(t); // checks the token before keeping it
-      onLogin(t);
+      await api.overview(value); // checks the token before keeping it
+      onLogin(value);
     } catch (e) {
       setError(explain(e));
     } finally {
@@ -26,12 +27,16 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
 
   return (
     <main className="login">
+      {preferences && <div className="login-prefs">{preferences}</div>}
       <form className="panel login-panel" onSubmit={submit}>
         <h1>{COCKPIT_NAME}</h1>
         <p className="muted">
-          Campagnes van NeedForHeat opzetten, deelnemers uitnodigen en volgen of hun data binnenkomt.
+          {t(
+            "Campagnes van NeedForHeat opzetten, deelnemers uitnodigen en volgen of hun data binnenkomt.",
+            "Set up NeedForHeat campaigns, invite participants and follow whether their data comes in.",
+          )}
         </p>
-        <label htmlFor="token">Beheertoken</label>
+        <label htmlFor="token">{t("Beheertoken", "Admin token")}</label>
         <input
           id="token"
           type="password"
@@ -39,10 +44,13 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
           spellCheck={false}
           value={token}
           onChange={(e) => setToken(e.target.value)}
-          placeholder="Plak het beheertoken"
+          placeholder={t("Plak het beheertoken", "Paste the admin token")}
         />
         <p className="hint">
-          Het token blijft alleen in dit tabblad bewaard en verdwijnt als je het sluit. Een token maak je op de server met{" "}
+          {t(
+            "Het token blijft alleen in dit tabblad bewaard en verdwijnt als je het sluit. Een token maak je op de server met",
+            "The token is kept in this tab only and is gone when you close it. Create a token on the server with",
+          )}{" "}
           <code>needforheat-server-api admin create</code>.
         </p>
         {error && (
@@ -51,7 +59,7 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
           </p>
         )}
         <button type="submit" className="primary" disabled={busy || !token.trim()}>
-          {busy ? "Controleren…" : "Inloggen"}
+          {busy ? t("Controleren…", "Checking…") : t("Inloggen", "Log in")}
         </button>
       </form>
     </main>

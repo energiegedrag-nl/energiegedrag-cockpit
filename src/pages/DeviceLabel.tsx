@@ -2,6 +2,7 @@
 import { firmwareLabel } from "../format";
 import type { InventoryDevice } from "../types";
 import { QR } from "./Invitations";
+import { t } from "../preferences";
 
 /**
  * Label for the device: the provisioning QR code the participant scans with the app, plus the device name and the
@@ -11,12 +12,12 @@ export function DeviceLabel({ device, payload }: { device: InventoryDevice; payl
   return (
     <div className="label-sheet">
       <div className="device-label">
-        <QR text={payload} size={132} alt="QR-code om het apparaat met de app te koppelen" />
+        <QR text={payload} size={132} alt={t("QR-code om het apparaat met de app te koppelen", "QR code to connect the device with the app")} />
         <div className="device-label-text">
           <div className="device-label-name mono">{device.name || "–"}</div>
           <div>{firmwareLabel(device.firmware)}</div>
-          <div className="small">Voorraad #{device.id}</div>
-          <div className="small">Scan met de NeedForHeat-app</div>
+          <div className="small">{t("Voorraad", "Inventory")} #{device.id}</div>
+          <div className="small">{t("Scan met de NeedForHeat-app", "Scan with the NeedForHeat app")}</div>
         </div>
       </div>
     </div>

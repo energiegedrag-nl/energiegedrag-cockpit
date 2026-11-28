@@ -136,6 +136,12 @@ progress { width: 100%; height: 12px; accent-color: var(--primary); }
 .login-panel { width: min(440px, 100%); display: grid; gap: 4px; }
 .login-panel .primary { margin-top: 10px; }
 
+/* Light or dark and language (Preferences.tsx): in the top bar, and top right on the login screen. */
+.prefs { display: flex; gap: 6px; align-items: center; }
+.prefs select { width: auto; padding: 3px 8px; font-size: 0.85em; color: var(--muted); background: var(--panel); }
+.login { position: relative; }
+.login-prefs { position: absolute; top: 12px; right: 16px; }
+
 @media print {
   body.print-label .topbar, body.print-label .content > :not(:has(.label-sheet)), body.print-label .label-flow > :not(.label-sheet) { display: none !important; }
   body.print-label .content > :has(.label-sheet) { border: none; padding: 0; }
