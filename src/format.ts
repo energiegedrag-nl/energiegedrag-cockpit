@@ -165,7 +165,8 @@ export const DEFAULT_LANGUAGE = "nl-NL";
  * A page of a campaign: info_url is the base of the campaign's pages, and the app opens info/, faq/ and privacy/
  * under it, in the campaign's language (as InfoScreen in needforheat-gearup-app does). The base itself has no page.
  */
-export function campaignPageUrl(base: string, page: "info" | "faq" | "privacy", language?: string | null): string {
+export function campaignPageUrl(base: string, page: "info" | "faq" | "privacy", language?: string | null, theme?: string): string {
   const root = base.trim().replace(/\/+$/, "");
-  return `${root}/${page}/${language ? `${language}/` : ""}`;
+  // ?theme= (light, dark or system): the manual pages then follow the Cockpit's choice instead of the computer's.
+  return `${root}/${page}/${language ? `${language}/` : ""}${theme ? `?theme=${theme}` : ""}`;
 }

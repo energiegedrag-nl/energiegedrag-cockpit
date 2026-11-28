@@ -10,7 +10,7 @@ import { FlashStationPage } from "./pages/FlashStationPage";
 import { InventoryDevicePage, InventoryPage } from "./pages/InventoryPage";
 import { COCKPIT_NAME } from "./brand";
 import { Preferences } from "./pages/Preferences";
-import { language, setLanguagePreference, getLanguagePreference, t } from "./preferences";
+import { getLanguagePreference, getThemePreference, language, setLanguagePreference, t } from "./preferences";
 
 type Route =
   | { page: "overview" }
@@ -36,6 +36,8 @@ export function App() {
   const [route, setRoute] = useState(parseRoute(location.hash));
   // Changing the language draws every page again (key below).
   const [lang, setLang] = useState(language());
+  // Changing light or dark draws the page again too: links to the manual pages carry the choice (?theme=).
+  const [, setTheme] = useState(getThemePreference());
   const queryClient = useQueryClient();
   const kluis = useQuery({ queryKey: ["kluis-url"], queryFn: kluisUrl, staleTime: Infinity, refetchInterval: false }).data;
 
@@ -64,7 +66,7 @@ export function App() {
     return (
       <Login
         key={lang}
-        preferences={<Preferences onLanguage={setLang} />}
+        preferences={<Preferences onLanguage={setLang} onTheme={setTheme} />}
         onLogin={(token) => {
           setToken(token);
           setTokenState(token);
@@ -107,7 +109,7 @@ export function App() {
           <button type="button" className="link" onClick={logout}>
             {t("Uitloggen", "Log out")}
           </button>
-          <Preferences onLanguage={setLang} />
+          <Preferences onLanguage={setLang} onTheme={setTheme} />
         </nav>
       </header>
       <main className="content" key={lang}>

@@ -19,6 +19,7 @@ import {
 } from "../format";
 import type { AccountState, AccountStatus, Campaign, CampaignMail, CampaignStatus, Invitation, Source, SourceStatus } from "../types";
 import { InvitationCards } from "./Invitations";
+import { getThemePreference } from "../preferences";
 import { t } from "../preferences";
 
 const FILTERS: (AccountState | "all")[] = ["all", "attention", "incomplete", "invited", "active"];
@@ -53,15 +54,15 @@ export function CampaignPage({ id }: { id: number }) {
           <p className="muted">
             {c.app} · {formatDate(c.start_time)} – {formatDate(c.end_time)} · {t("lijst", "list")} {c.data_source_list || "–"} ·{" "}
             {/* info_url is the base of the campaign's pages; the app opens info/, faq/ and privacy/ under it. */}
-            <a href={campaignPageUrl(c.info_url, "info", c.language)} target="_blank" rel="noreferrer">
+            <a href={campaignPageUrl(c.info_url, "info", c.language, getThemePreference())} target="_blank" rel="noreferrer">
               {t("info", "info")}
             </a>{" "}
             ·{" "}
-            <a href={campaignPageUrl(c.info_url, "faq", c.language)} target="_blank" rel="noreferrer">
+            <a href={campaignPageUrl(c.info_url, "faq", c.language, getThemePreference())} target="_blank" rel="noreferrer">
               {t("FAQ", "FAQ")}
             </a>{" "}
             ·{" "}
-            <a href={campaignPageUrl(c.info_url, "privacy", c.language)} target="_blank" rel="noreferrer">
+            <a href={campaignPageUrl(c.info_url, "privacy", c.language, getThemePreference())} target="_blank" rel="noreferrer">
               {t("privacy", "privacy")}
             </a>
           </p>
@@ -284,7 +285,7 @@ function SettingsPanel({ campaign }: { campaign: Campaign }) {
           "De app opent daaronder info/, faq/ en privacy/, bijvoorbeeld",
           "The app opens info/, faq/ and privacy/ under it, for example",
         )}{" "}
-        <a href={campaignPageUrl(infoURL, "info", language)} target="_blank" rel="noreferrer" className="mono">
+        <a href={campaignPageUrl(infoURL, "info", language, getThemePreference())} target="_blank" rel="noreferrer" className="mono">
           {campaignPageUrl(infoURL, "info", language)}
         </a>
       </p>
