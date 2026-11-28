@@ -74,10 +74,12 @@ export function brandCss(): string {
 
 /** Puts the brand's variables in the page and its name in the title; call once, before the first render. */
 export function applyBrand(): void {
-  const style = document.createElement("style");
-  style.id = "brand";
-  style.textContent = brandCss();
-  document.head.prepend(style);
+  // A constructed stylesheet, not a <style> element: the Content-Security-Policy (style-src 'self',
+  // deploy/nginx.conf.template) blocks inline <style>, which left the Cockpit without colours and font (Times,
+  // white). Stylesheets built through the CSSOM are not subject to style-src.
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(brandCss());
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   document.title = COCKPIT_NAME;
 }
 

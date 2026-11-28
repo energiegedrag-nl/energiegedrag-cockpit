@@ -7,7 +7,8 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font); }
+/* Fallbacks for when the brand stylesheet (src/brand.ts) did not load: still readable, no Times on white. */
+body { margin: 0; background: var(--bg, Canvas); color: var(--fg, CanvasText); font: 15px/1.5 var(--font, system-ui, -apple-system, "Segoe UI", sans-serif); }
 a { color: var(--accent); }
 h1 { font-size: 1.6rem; margin: 0 0 4px; text-wrap: balance; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 h2 { font-size: 1.1rem; margin: 0 0 8px; }
