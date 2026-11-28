@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: EUPL-1.2
+import { t } from "./preferences";
 import type {
   CampaignMail,
   CampaignStatus,
@@ -127,11 +128,11 @@ export const api = {
 
 export function explain(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401 || error.status === 403) return "De server accepteert dit beheertoken niet. Log opnieuw in met een geldig token.";
-    if (error.status === 404) return "Niet gevonden. Misschien is het onderdeel verwijderd.";
-    if (error.status === 502 || error.status === 503 || error.status === 504) return "De server-API is niet bereikbaar. Probeer het later opnieuw.";
-    return `De server meldt: ${error.message} (HTTP ${error.status}).`;
+    if (error.status === 401 || error.status === 403) return t("De server accepteert dit beheertoken niet. Log opnieuw in met een geldig token.", "The server does not accept this admin token. Log in again with a valid token.");
+    if (error.status === 404) return t("Niet gevonden. Misschien is het onderdeel verwijderd.", "Not found. Perhaps it was removed.");
+    if (error.status === 502 || error.status === 503 || error.status === 504) return t("De server-API is niet bereikbaar. Probeer het later opnieuw.", "The server API cannot be reached. Try again later.");
+    return t(`De server meldt: ${error.message} (HTTP ${error.status}).`, `The server says: ${error.message} (HTTP ${error.status}).`);
   }
-  if (error instanceof TypeError) return "Geen verbinding met de server. Controleer je netwerk of je VPN-verbinding.";
+  if (error instanceof TypeError) return t("Geen verbinding met de server. Controleer je netwerk of je VPN-verbinding.", "No connection to the server. Check your network or VPN connection.");
   return error instanceof Error ? error.message : String(error);
 }

@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import type { Invitation } from "../types";
+import { t } from "../preferences";
 
-export function QR({ text, size = 148, alt = "QR-code van de uitnodigingslink" }: { text: string; size?: number; alt?: string }) {
+export function QR({ text, size = 148, alt = t("QR-code van de uitnodigingslink", "QR code of the invitation link") }: { text: string; size?: number; alt?: string }) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -17,7 +18,7 @@ export function QR({ text, size = 148, alt = "QR-code van de uitnodigingslink" }
   return src ? <img className="qr" src={src} width={size} height={size} alt={alt} /> : <div className="qr" style={{ width: size, height: size }} />;
 }
 
-export function CopyButton({ text, label = "Kopieer link" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = t("Kopieer link", "Copy link") }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -29,25 +30,34 @@ export function CopyButton({ text, label = "Kopieer link" }: { text: string; lab
             setDone(true);
             setTimeout(() => setDone(false), 1500);
           })
-          .catch(() => window.prompt("Kopieer deze tekst:", text));
+          .catch(() => window.prompt(t("Kopieer deze tekst:", "Copy this text:"), text));
       }}
     >
-      {done ? "Gekopieerd" : label}
+      {done ? t("Gekopieerd", "Copied") : label}
     </button>
   );
 }
 
 /** Invitation cards: link, QR code and copy button. Meant to be printed or handed out one by one. */
 export function InvitationCards({ campaign, invitations }: { campaign: string; invitations: Invitation[] }) {
-  const all = invitations.map((i) => `Deelnemer ${i.account_id}\t${i.invitation_url}`).join("\n");
+  const all = invitations.map((i) => `${t("Deelnemer", "Participant")} ${i.account_id}\t${i.invitation_url}`).join("\n");
   return (
     <div className="invitations">
       <div className="invitations-head">
         <p>
-          <strong>{invitations.length} uitnodiging{invitations.length === 1 ? "" : "en"} gemaakt.</strong> Bewaar of verstuur de links nu:
-          de server bewaart ze niet en toont ze niet opnieuw. Een kwijtgeraakte link vervang je met <em>Nieuwe link</em> bij de deelnemer.
+          <strong>
+            {t(
+              `${invitations.length} uitnodiging${invitations.length === 1 ? "" : "en"} gemaakt.`,
+              `${invitations.length} invitation${invitations.length === 1 ? "" : "s"} created.`,
+            )}
+          </strong>{" "}
+          {t(
+            "Bewaar of verstuur de links nu: de server bewaart ze niet en toont ze niet opnieuw. Een kwijtgeraakte link vervang je met",
+            "Keep or send the links now: the server does not store them and does not show them again. Replace a lost link with",
+          )}{" "}
+          <em>{t("Nieuwe link", "New link")}</em> {t("bij de deelnemer.", "at the participant.")}
         </p>
-        <CopyButton text={all} label="Kopieer alle links" />
+        <CopyButton text={all} label={t("Kopieer alle links", "Copy all links")} />
       </div>
       <ul className="cards">
         {invitations.map((i) => (
@@ -55,7 +65,7 @@ export function InvitationCards({ campaign, invitations }: { campaign: string; i
             <QR text={i.invitation_url} />
             <div className="card-body">
               <div className="card-title">
-                Deelnemer {i.account_id} <span className="muted small">· {campaign}</span>
+                {t("Deelnemer", "Participant")} {i.account_id} <span className="muted small">· {campaign}</span>
               </div>
               <div className="mono small break">{i.invitation_url}</div>
               <CopyButton text={i.invitation_url} />

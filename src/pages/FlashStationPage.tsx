@@ -9,6 +9,7 @@ import { firmwareLabel, formatDateTime, inventoryStateLabel } from "../format";
 import type { InventoryDevice } from "../types";
 import { DeviceLabel, printLabel } from "./DeviceLabel";
 import { FlashProgress } from "../flash/FlashProgress";
+import { t } from "../preferences";
 
 type Step =
   | { kind: "idle" }
@@ -42,11 +43,16 @@ function MirrorRefresh({ generatedAt, disabled }: { generatedAt: number; disable
     if (!s.running && !s.requested && s.finished_at >= asked) {
       setAsked(null);
       void queryClient.invalidateQueries({ queryKey: ["firmware-index"] });
-      const problems = s.problems.length ? ` ${s.problems.length} melding${s.problems.length === 1 ? "" : "en"}, zie hieronder.` : "";
-      setMessage(s.ok ? `Klaar: ${s.builds} build${s.builds === 1 ? "" : "s"} beschikbaar.${problems}` : `Ophalen mislukt.${problems}`);
+      const n = s.problems.length;
+      const problems = n ? t(` ${n} melding${n === 1 ? "" : "en"}, zie hieronder.`, ` ${n} message${n === 1 ? "" : "s"}, see below.`) : "";
+      setMessage(
+        s.ok
+          ? t(`Klaar: ${s.builds} build${s.builds === 1 ? "" : "s"} beschikbaar.${problems}`, `Done: ${s.builds} build${s.builds === 1 ? "" : "s"} available.${problems}`)
+          : t(`Ophalen mislukt.${problems}`, `Fetching failed.${problems}`),
+      );
     } else if (Date.now() / 1000 - asked > 600) {
       setAsked(null);
-      setFailure("De spiegel is na 10 minuten nog niet klaar; kijk in het log van firmware-mirror.");
+      setFailure(t("De spiegel is na 10 minuten nog niet klaar; kijk in het log van firmware-mirror.", "The mirror is not done after 10 minutes; see the log of firmware-mirror."));
     }
   }, [asked, s, queryClient]);
 
@@ -67,17 +73,19 @@ function MirrorRefresh({ generatedAt, disabled }: { generatedAt: number; disable
   return (
     <div className="mirror-refresh">
       <p className="hint">
-        Gespiegeld {formatDateTime(last)}
-        {s?.next_run_at ? `; volgende keer vanzelf ${formatDateTime(s.next_run_at)}` : ""}.{" "}
+        {t("Gespiegeld", "Mirrored")} {formatDateTime(last)}
+        {s?.next_run_at ? t(`; volgende keer vanzelf ${formatDateTime(s.next_run_at)}`, `; next time by itself ${formatDateTime(s.next_run_at)}`) : ""}.{" "}
         <button type="button" onClick={onClick} disabled={disabled || busy}>
-          {busy ? "Ophalen…" : "Nu ophalen"}
+          {busy ? t("Ophalen…", "Fetching…") : t("Nu ophalen", "Fetch now")}
         </button>
       </p>
       {message && <p className="small">{message}</p>}
       {failure && <p className="error">{failure}</p>}
       {s && !busy && s.problems.length > 0 && (
         <details className="small">
-          <summary>Meldingen van de laatste ronde ({s.problems.length})</summary>
+          <summary>
+            {t("Meldingen van de laatste ronde", "Messages of the last round")} ({s.problems.length})
+          </summary>
           <ul>
             {s.problems.map((p, i) => (
               <li key={i}>
@@ -126,9 +134,12 @@ export function FlashStationPage() {
   if (!serialSupported()) {
     return (
       <>
-        <h1>Flashstation</h1>
+        <h1>{t("Flashstation", "Flash station")}</h1>
         <p className="error" role="alert">
-          Deze browser kan geen USB-apparaten aansturen (Web Serial). Gebruik Chrome of Edge op een laptop of desktop, via https://.
+          {t(
+            "Deze browser kan geen USB-apparaten aansturen (Web Serial). Gebruik Chrome of Edge op een laptop of desktop, via https://.",
+            "This browser cannot drive USB devices (Web Serial). Use Chrome or Edge on a laptop or desktop, over https://.",
+          )}
         </p>
       </>
     );
@@ -137,7 +148,14 @@ export function FlashStationPage() {
   const fail = async (e: unknown) => {
     const message = e instanceof ApiError ? explain(e) : e instanceof Error ? e.message : String(e);
     const writeError = /write|flash|status/i.test(message) && !slow;
-    setError(writeError ? `${message} Probeer "Langzaam flashen" hieronder (115200 baud), een kortere kabel of een poort direct op de computer.` : message);
+    setError(
+      writeError
+        ? `${message} ${t(
+            'Probeer "Langzaam flashen" hieronder (115200 baud), een kortere kabel of een poort direct op de computer.',
+            'Try "Flash slowly" below (115200 baud), a shorter cable or a port directly on the computer.',
+          )}`
+        : message,
+    );
     if (connection.current) await disconnect(connection.current);
     connection.current = null;
     setStep({ kind: "idle" });
@@ -173,23 +191,27 @@ export function FlashStationPage() {
     if (!c || !choice) return;
     setError(null);
     try {
-      setStep({ kind: "busy", what: "Firmware ophalen en SHA-256 controleren" });
+      setStep({ kind: "busy", what: t("Firmware ophalen en SHA-256 controleren", "Fetching firmware and checking SHA-256") });
       const { images } = await loadImages(choice, c.chipFamily);
-      setStep({ kind: "busy", what: eraseFirst ? "Wissen en flashen" : "Flashen", progress: 0 });
-      await flash(c, images, eraseFirst, (p) => setStep({ kind: "busy", what: eraseFirst ? "Wissen en flashen" : "Flashen", progress: p }));
-      addLog("Geschreven en gecontroleerd (MD5 per deel).");
-      setStep({ kind: "busy", what: "Herstarten en wachten op de QR-code in de console" });
+      const what = eraseFirst ? t("Wissen en flashen", "Erasing and flashing") : t("Flashen", "Flashing");
+      setStep({ kind: "busy", what, progress: 0 });
+      await flash(c, images, eraseFirst, (p) => setStep({ kind: "busy", what, progress: p }));
+      addLog(t("Geschreven en gecontroleerd (MD5 per deel).", "Written and verified (MD5 per part)."));
+      setStep({ kind: "busy", what: t("Herstarten en wachten op de QR-code in de console", "Restarting and waiting for the QR code in the console") });
       const provisioning = await resetAndWatch(c, setConsoleText, findProvisioning);
       const name = provisioning && nameMatchesMac(provisioning.name, c.mac) ? provisioning.name : "";
-      if (provisioning && !name) addLog(`Naam ${provisioning.name} past niet bij MAC ${c.mac}; niet geregistreerd als naam.`);
+      if (provisioning && !name)
+        addLog(t(`Naam ${provisioning.name} past niet bij MAC ${c.mac}; niet geregistreerd als naam.`, `Name ${provisioning.name} does not match MAC ${c.mac}; not registered as name.`));
       const keep = linked && decision === "keep";
       // Back to the same participant: the device row of that participant must get the new activation secret, or the
       // device's activation gives 403 after a full erase (20-11).
       const secret = keep && name && provisioning ? provisioning.pop : undefined;
       if (keep && !secret)
         addLog(
-          "Let op: geen QR-code gezien, dus het nieuwe activeringsgeheim is niet doorgegeven. Na volledig wissen lukt " +
-            "koppelen bij dezelfde deelnemer dan niet (403): gebruik Vrijgeven en koppel opnieuw met de app.",
+          t(
+            "Let op: geen QR-code gezien, dus het nieuwe activeringsgeheim is niet doorgegeven. Na volledig wissen lukt koppelen bij dezelfde deelnemer dan niet (403): gebruik Vrijgeven en koppel opnieuw met de app.",
+            "Note: no QR code seen, so the new activation secret was not passed on. After a full erase, connecting for the same participant then fails (403): use Release and connect again with the app.",
+          ),
         );
       const device = await api.recordFlash({
         mac: c.mac,
@@ -202,7 +224,7 @@ export function FlashStationPage() {
         keep_account: keep,
         activation_secret: secret,
       });
-      if (secret) addLog("Nieuw activeringsgeheim doorgegeven aan de server: de deelnemer koppelt opnieuw met de app.");
+      if (secret) addLog(t("Nieuw activeringsgeheim doorgegeven aan de server: de deelnemer koppelt opnieuw met de app.", "New activation secret passed to the server: the participant connects again with the app."));
       connection.current = null; // resetAndWatch closed the port
       setKnown(device);
       queryClient.invalidateQueries({ queryKey: ["inventory"] });
@@ -217,9 +239,9 @@ export function FlashStationPage() {
     if (!c) return;
     setError(null);
     try {
-      setStep({ kind: "busy", what: "Volledig wissen" });
+      setStep({ kind: "busy", what: t("Volledig wissen", "Full erase") });
       await eraseAll(c);
-      addLog("Flash gewist.");
+      addLog(t("Flash gewist.", "Flash erased."));
       await disconnect(c);
       connection.current = null;
       let device: InventoryDevice | null = null;
@@ -249,11 +271,16 @@ export function FlashStationPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Flashstation</h1>
-          <p className="muted">Apparaat via USB aansluiten, firmware schrijven, registreren in de voorraad en een label printen.</p>
+          <h1>{t("Flashstation", "Flash station")}</h1>
+          <p className="muted">
+            {t(
+              "Apparaat via USB aansluiten, firmware schrijven, registreren in de voorraad en een label printen.",
+              "Connect a device over USB, write firmware, register it in the inventory and print a label.",
+            )}
+          </p>
         </div>
         <a className="button" href="#/voorraad">
-          Voorraad
+          {t("Voorraad", "Inventory")}
         </a>
       </div>
 
@@ -266,18 +293,19 @@ export function FlashStationPage() {
       <section className="two-col">
         <div className="panel">
           <h2>1. Firmware</h2>
-          {index.isPending && <p className="muted">Firmware-index laden…</p>}
+          {index.isPending && <p className="muted">{t("Firmware-index laden…", "Loading firmware index…")}</p>}
           {index.isError && <p className="error">{explain(index.error)}</p>}
           {index.data && index.data.firmware.length === 0 && (
             <p className="muted">
-              Nog geen firmware gespiegeld. De spiegeltaak (<code>firmware-mirror</code>) zet releases onder <code>/firmware/</code>.
+              {t("Nog geen firmware gespiegeld. De spiegeltaak", "No firmware mirrored yet. The mirror job")} (<code>firmware-mirror</code>){" "}
+              {t("zet releases onder", "puts releases under")} <code>/firmware/</code>.
             </p>
           )}
           {index.data && index.data.firmware.length > 0 && (
             <>
               <label htmlFor="fw">Firmware</label>
               <select id="fw" value={selected} onChange={(e) => setSelected(e.target.value)} disabled={busy}>
-                <option value="">Kies firmware…</option>
+                <option value="">{t("Kies firmware…", "Choose firmware…")}</option>
                 {firmware.map((f) => (
                   <option key={entryKey(f)} value={entryKey(f)} disabled={chip !== undefined && f.chip_family !== chip}>
                     {firmwareLabel(f.repo)} {f.tag} · {f.variant}
@@ -287,10 +315,10 @@ export function FlashStationPage() {
               </select>
               <div className="checks">
                 <label className="check">
-                  <input type="checkbox" checked={showPre} onChange={(e) => setShowPre(e.target.checked)} /> Pre-releases tonen
+                  <input type="checkbox" checked={showPre} onChange={(e) => setShowPre(e.target.checked)} /> {t("Pre-releases tonen", "Show pre-releases")}
                 </label>
                 <label className="check">
-                  <input type="checkbox" checked={eraseFirst} onChange={(e) => setEraseFirst(e.target.checked)} /> Eerst volledig wissen
+                  <input type="checkbox" checked={eraseFirst} onChange={(e) => setEraseFirst(e.target.checked)} /> {t("Eerst volledig wissen", "Erase fully first")}
                 </label>
                 <label className="check">
                   <input
@@ -305,15 +333,18 @@ export function FlashStationPage() {
                       }
                     }}
                   />{" "}
-                  Langzaam flashen (115200 baud, bij schrijffouten)
+                  {t("Langzaam flashen (115200 baud, bij schrijffouten)", "Flash slowly (115200 baud, on write errors)")}
                 </label>
               </div>
               <p className="hint">
-                Volledig wissen verwijdert oude wifi-gegevens en geeft het apparaat een nieuw geheim, dus ook een nieuwe QR-code.
+                {t(
+                  "Volledig wissen verwijdert oude wifi-gegevens en geeft het apparaat een nieuw geheim, dus ook een nieuwe QR-code.",
+                  "A full erase removes old wifi details and gives the device a new secret, so also a new QR code.",
+                )}
               </p>
               {choice && (
                 <p className="small">
-                  Apparaattype <code>{choice.device_type || "onbekend"}</code> · chip {choice.chip_family}
+                  {t("Apparaattype", "Device type")} <code>{choice.device_type || t("onbekend", "unknown")}</code> · chip {choice.chip_family}
                 </p>
               )}
             </>
@@ -322,23 +353,23 @@ export function FlashStationPage() {
         </div>
 
         <div className="panel">
-          <h2>2. Apparaat</h2>
+          <h2>2. {t("Apparaat", "Device")}</h2>
           {!connection.current && step.kind !== "connecting" && (
             <>
-              <p className="muted small">Sluit het apparaat met een USB-datakabel aan. De browser vraagt welke poort.</p>
+              <p className="muted small">{t("Sluit het apparaat met een USB-datakabel aan. De browser vraagt welke poort.", "Connect the device with a USB data cable. The browser asks which port.")}</p>
               <button type="button" className="primary" onClick={onConnect} disabled={busy}>
-                Apparaat aansluiten
+                {t("Apparaat aansluiten", "Connect device")}
               </button>
             </>
           )}
-          {step.kind === "connecting" && <p className="muted">Verbinden met de bootloader…</p>}
+          {step.kind === "connecting" && <p className="muted">{t("Verbinden met de bootloader…", "Connecting to the bootloader…")}</p>}
           {connection.current && (
             <dl className="facts">
               <dt>Chip</dt>
               <dd>{connection.current.description}</dd>
               <dt>MAC</dt>
               <dd className="mono">{connection.current.mac}</dd>
-              <dt>Voorraad</dt>
+              <dt>{t("Voorraad", "Inventory")}</dt>
               <dd>
                 {known ? (
                   <>
@@ -348,7 +379,7 @@ export function FlashStationPage() {
                     </span>
                   </>
                 ) : (
-                  <span className="muted">Nieuw apparaat</span>
+                  <span className="muted">{t("Nieuw apparaat", "New device")}</span>
                 )}
               </dd>
             </dl>
@@ -356,18 +387,25 @@ export function FlashStationPage() {
           {connection.current && linked && (
             <fieldset className="warning decision">
               <legend>
-                Dit apparaat is nog van deelnemer {owner ?? "?"}
-                {known!.in_use ? " (geactiveerd door de app)" : ` (${inventoryStateLabel[known!.state].toLowerCase()})`}. Waar gaat het heen?
+                {t("Dit apparaat is nog van deelnemer", "This device still belongs to participant")} {owner ?? "?"}
+                {known!.in_use ? t(" (geactiveerd door de app)", " (activated by the app)") : ` (${inventoryStateLabel[known!.state].toLowerCase()})`}.{" "}
+                {t("Waar gaat het heen?", "Where does it go?")}
               </legend>
               <label className="check">
-                <input type="radio" name="decision" checked={decision === "release"} onChange={() => setDecision("release")} /> Naar een{" "}
-                <strong>andere deelnemer</strong>: vrijgeven. De metingen blijven bij deelnemer {owner ?? "?"}; de oude koppeling werkt niet
-                meer.
+                <input type="radio" name="decision" checked={decision === "release"} onChange={() => setDecision("release")} /> {t("Naar een", "To")}{" "}
+                <strong>{t("andere deelnemer", "another participant")}</strong>
+                {t(
+                  `: vrijgeven. De metingen blijven bij deelnemer ${owner ?? "?"}; de oude koppeling werkt niet meer.`,
+                  `: release. The measurements stay with participant ${owner ?? "?"}; the old link no longer works.`,
+                )}
               </label>
               <label className="check">
-                <input type="radio" name="decision" checked={decision === "keep"} onChange={() => setDecision("keep")} /> Na reparatie{" "}
-                <strong>terug naar deelnemer {owner ?? "?"}</strong>. Die koppelt het daarna opnieuw met de app; in de voorraad staat het als
-                ingenomen, klaar om terug te sturen.
+                <input type="radio" name="decision" checked={decision === "keep"} onChange={() => setDecision("keep")} /> {t("Na reparatie", "After repair")}{" "}
+                <strong>{t(`terug naar deelnemer ${owner ?? "?"}`, `back to participant ${owner ?? "?"}`)}</strong>.{" "}
+                {t(
+                  "Die koppelt het daarna opnieuw met de app; in de voorraad staat het als ingenomen, klaar om terug te sturen.",
+                  "They connect it again with the app; the inventory shows it as returned, ready to send back.",
+                )}
               </label>
             </fieldset>
           )}
@@ -375,18 +413,18 @@ export function FlashStationPage() {
       </section>
 
       <section className="panel">
-        <h2>3. Flashen</h2>
+        <h2>3. {t("Flashen", "Flash")}</h2>
         {step.kind === "busy" && (
           <FlashProgress key={step.what} what={step.what} fraction={step.progress} />
         )}
         {step.kind === "connected" && (
           <div className="row">
             <button type="button" className="primary" onClick={onFlash} disabled={!choice || choice.chip_family !== chip || blocked}>
-              {choice ? `Flash ${firmwareLabel(choice.repo)} ${choice.tag}` : "Kies eerst firmware"}
+              {choice ? `Flash ${firmwareLabel(choice.repo)} ${choice.tag}` : t("Kies eerst firmware", "Choose firmware first")}
             </button>
             {known && (
               <button type="button" onClick={onEraseOnly} disabled={blocked}>
-                Alleen wissen (retour)
+                {t("Alleen wissen (retour)", "Erase only (return)")}
               </button>
             )}
           </div>
@@ -394,47 +432,54 @@ export function FlashStationPage() {
         {step.kind === "done" && (
           <div className="label-flow">
             <p className="ok-text">
-              Geflasht, gecontroleerd en geregistreerd als <a href={`#/voorraad/${step.device.id}`}>#{step.device.id}</a>.
+              {t("Geflasht, gecontroleerd en geregistreerd als", "Flashed, verified and registered as")}{" "}
+              <a href={`#/voorraad/${step.device.id}`}>#{step.device.id}</a>.
             </p>
             {step.provisioning ? (
               <DeviceLabel device={step.device} payload={step.provisioning.payload} />
             ) : (
               <p className="warning">
-                De QR-code verscheen niet binnen 45 seconden in de console. Druk op de resetknop van het apparaat en sluit het opnieuw aan
-                om het nog eens te proberen, of lees de code van het scherm van het apparaat.
+                {t(
+                  "De QR-code verscheen niet binnen 45 seconden in de console. Druk op de resetknop van het apparaat en sluit het opnieuw aan om het nog eens te proberen, of lees de code van het scherm van het apparaat.",
+                  "The QR code did not appear in the console within 45 seconds. Press the device's reset button and connect it again to try once more, or read the code from the device's screen.",
+                )}
               </p>
             )}
             <div className="row">
               {step.provisioning && (
                 <button type="button" className="primary" onClick={printLabel}>
-                  Label printen
+                  {t("Label printen", "Print label")}
                 </button>
               )}
               <button type="button" onClick={() => setStep({ kind: "idle" })}>
-                Volgend apparaat
+                {t("Volgend apparaat", "Next device")}
               </button>
             </div>
           </div>
         )}
         {step.kind === "erased" && (
           <div className="row">
-            <p className="ok-text">Gewist{step.device ? ` en in de voorraad als gewist gemarkeerd (#${step.device.id})` : ""}.</p>
+            <p className="ok-text">
+              {step.device
+                ? t(`Gewist en in de voorraad als gewist gemarkeerd (#${step.device.id}).`, `Erased and marked as erased in the inventory (#${step.device.id}).`)
+                : t("Gewist.", "Erased.")}
+            </p>
             <button type="button" onClick={() => setStep({ kind: "idle" })}>
-              Volgend apparaat
+              {t("Volgend apparaat", "Next device")}
             </button>
           </div>
         )}
-        {step.kind === "idle" && <p className="muted small">Kies firmware en sluit een apparaat aan.</p>}
+        {step.kind === "idle" && <p className="muted small">{t("Kies firmware en sluit een apparaat aan.", "Choose firmware and connect a device.")}</p>}
 
         {(log.length > 0 || consoleText) && (
           <details className="log">
-            <summary>Logboek</summary>
-            <h3 className="small">Flashen (esptool)</h3>
+            <summary>{t("Logboek", "Log")}</summary>
+            <h3 className="small">{t("Flashen", "Flashing")} (esptool)</h3>
             <LogBlock text={log.join("\n")} />
             {consoleText && (
               <>
-                <h3 className="small">Uitvoer van het apparaat na herstart</h3>
-                <p className="small muted">Hieruit leest het flashstation de provisioning-gegevens voor de voorraad.</p>
+                <h3 className="small">{t("Uitvoer van het apparaat na herstart", "Device output after restart")}</h3>
+                <p className="small muted">{t("Hieruit leest het flashstation de provisioning-gegevens voor de voorraad.", "From this the flash station reads the provisioning details for the inventory.")}</p>
                 <LogBlock text={consoleText.slice(-6000)} />
               </>
             )}

@@ -5,6 +5,7 @@ import { KLUIS_TAB, api, explain, kluisUrl, openTab } from "../api";
 import {
   accountStateLabel,
   ago,
+  campaignPageUrl,
   campaignStateLabel,
   categoryLabel,
   DEFAULT_LANGUAGE,
@@ -18,6 +19,7 @@ import {
 } from "../format";
 import type { AccountState, AccountStatus, Campaign, CampaignMail, CampaignStatus, Invitation, Source, SourceStatus } from "../types";
 import { InvitationCards } from "./Invitations";
+import { t } from "../preferences";
 
 const FILTERS: (AccountState | "all")[] = ["all", "attention", "incomplete", "invited", "active"];
 
@@ -25,12 +27,12 @@ export function CampaignPage({ id }: { id: number }) {
   const status = useQuery({ queryKey: ["campaign", id], queryFn: () => api.campaignStatus(id) });
   const [filter, setFilter] = useState<AccountState | "all">("all");
 
-  if (status.isPending) return <p className="muted">Campagne laden…</p>;
+  if (status.isPending) return <p className="muted">{t("Campagne laden…", "Loading campaign…")}</p>;
   if (status.isError)
     return (
       <>
         <p className="error" role="alert">{explain(status.error)}</p>
-        <a href="#/">Terug naar de campagnes</a>
+        <a href="#/">{t("Terug naar de campagnes", "Back to the campaigns")}</a>
       </>
     );
 
@@ -41,7 +43,7 @@ export function CampaignPage({ id }: { id: number }) {
   return (
     <>
       <a href="#/" className="back">
-        ← Campagnes
+        ← {t("Campagnes", "Campaigns")}
       </a>
       <div className="page-head">
         <div>
@@ -49,19 +51,28 @@ export function CampaignPage({ id }: { id: number }) {
             {c.name} <span className={`pill campaign-${c.state}`}>{campaignStateLabel[c.state]}</span>
           </h1>
           <p className="muted">
-            {c.app} · {formatDate(c.start_time)} – {formatDate(c.end_time)} · lijst {c.data_source_list || "–"} ·{" "}
-            <a href={c.info_url} target="_blank" rel="noreferrer">
-              infopagina
+            {c.app} · {formatDate(c.start_time)} – {formatDate(c.end_time)} · {t("lijst", "list")} {c.data_source_list || "–"} ·{" "}
+            {/* info_url is the base of the campaign's pages; the app opens info/, faq/ and privacy/ under it. */}
+            <a href={campaignPageUrl(c.info_url, "info", c.language)} target="_blank" rel="noreferrer">
+              {t("info", "info")}
+            </a>{" "}
+            ·{" "}
+            <a href={campaignPageUrl(c.info_url, "faq", c.language)} target="_blank" rel="noreferrer">
+              {t("FAQ", "FAQ")}
+            </a>{" "}
+            ·{" "}
+            <a href={campaignPageUrl(c.info_url, "privacy", c.language)} target="_blank" rel="noreferrer">
+              {t("privacy", "privacy")}
             </a>
           </p>
         </div>
         <p className="muted small">
-          Bijgewerkt {formatDateTime(data.generated_at)}
-          {status.isFetching ? " · verversen…" : ""}
+          {t("Bijgewerkt", "Updated")} {formatDateTime(data.generated_at)}
+          {status.isFetching ? t(" · verversen…", " · refreshing…") : ""}
         </p>
       </div>
 
-      <div className="chips" role="group" aria-label="Filter deelnemers">
+      <div className="chips" role="group" aria-label={t("Filter deelnemers", "Filter participants")}>
         {FILTERS.map((f) => {
           const count = f === "all" ? data.accounts.length : (data.totals[f] ?? 0);
           return (
@@ -72,7 +83,7 @@ export function CampaignPage({ id }: { id: number }) {
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
             >
-              <span className="chip-count">{count}</span> {f === "all" ? "Alle deelnemers" : accountStateLabel[f]}
+              <span className="chip-count">{count}</span> {f === "all" ? t("Alle deelnemers", "All participants") : accountStateLabel[f]}
             </button>
           );
         })}
@@ -104,8 +115,8 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
   });
 
   if (status.accounts.length === 0)
-    return <p className="panel muted">Nog geen deelnemers. Maak hieronder uitnodigingen aan.</p>;
-  if (accounts.length === 0) return <p className="panel muted">Geen deelnemers in deze selectie.</p>;
+    return <p className="panel muted">{t("Nog geen deelnemers. Maak hieronder uitnodigingen aan.", "No participants yet. Create invitations below.")}</p>;
+  if (accounts.length === 0) return <p className="panel muted">{t("Geen deelnemers in deze selectie.", "No participants in this selection.")}</p>;
 
   return (
     <>
@@ -113,11 +124,11 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
         <table className="matrix">
           <thead>
             <tr>
-              <th>Deelnemer</th>
-              <th>Status</th>
+              <th>{t("Deelnemer", "Participant")}</th>
+              <th>{t("Status", "State")}</th>
               {status.sources.map((s) => (
-                <th key={s.id} title={`${categoryLabel[s.category] ?? s.category}; te laat na ${durationLabel(s.notification_threshold)}`}>
-                  {s.name || `Bron ${s.id}`}
+                <th key={s.id} title={`${categoryLabel[s.category] ?? s.category}; ${t("te laat na", "late after")} ${durationLabel(s.notification_threshold)}`}>
+                  {s.name || `${t("Bron", "Source")} ${s.id}`}
                 </th>
               ))}
             </tr>
@@ -127,14 +138,14 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
               <tr key={a.id}>
                 <td className="nowrap">
                   <strong>{a.id}</strong>
-                  <div className="muted small">{a.activated_at ? `actief sinds ${formatDate(a.activated_at)}` : "nog niet geactiveerd"}</div>
+                  <div className="muted small">{a.activated_at ? `${t("actief sinds", "active since")} ${formatDate(a.activated_at)}` : t("nog niet geactiveerd", "not activated yet")}</div>
                 </td>
                 <td>
                   <span className={`pill account-${a.state}`}>{accountStateLabel[a.state]}</span>
                   {a.state === "invited" && (
                     <div>
                       <button type="button" className="link small" disabled={renew.isPending} onClick={() => renew.mutate(a.id)}>
-                        Nieuwe link
+                        {t("Nieuwe link", "New link")}
                       </button>
                     </div>
                   )}
@@ -151,13 +162,15 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
       {renewed && (
         <div className="panel">
           <div className="panel-head">
-            <h2>Nieuwe link voor deelnemer {renewed.account_id}</h2>
+            <h2>
+              {t("Nieuwe link voor deelnemer", "New link for participant")} {renewed.account_id}
+            </h2>
             <button type="button" className="link" onClick={() => setRenewed(null)}>
-              Sluiten
+              {t("Sluiten", "Close")}
             </button>
           </div>
           <InvitationCards campaign={campaign} invitations={[renewed]} />
-          <p className="hint">De oude link blijft ook geldig zolang de deelnemer nog niet geactiveerd is.</p>
+          <p className="hint">{t("De oude link blijft ook geldig zolang de deelnemer nog niet geactiveerd is.", "The old link also stays valid as long as the participant has not activated yet.")}</p>
         </div>
       )}
     </>
@@ -170,8 +183,8 @@ function SourceCell({ source, status }: { source: Source; status?: SourceStatus 
     status.state === "missing"
       ? ""
       : status.latest_upload
-        ? `laatste data ${ago(status.latest_upload)}`
-        : `gekoppeld ${ago(status.activated_at)}`;
+        ? `${t("laatste data", "latest data")} ${ago(status.latest_upload)}`
+        : `${t("gekoppeld", "connected")} ${ago(status.activated_at)}`;
   return (
     <td className={`cell source-${status.state}`} title={`${source.name}: ${sourceStateLabel[status.state]}${status.instance ? ` (${status.instance})` : ""}`}>
       <span className="dot" aria-hidden="true" />
@@ -194,10 +207,12 @@ function InvitePanel({ campaign }: { campaign: Campaign }) {
 
   return (
     <div className="panel">
-      <h2>Deelnemers uitnodigen</h2>
+      <h2>{t("Deelnemers uitnodigen", "Invite participants")}</h2>
       <p className="muted">
-        Elke uitnodiging maakt een pseudoniem account in deze campagne met een persoonlijke activeringslink voor de app. De Cockpit slaat
-        geen namen of e-mailadressen op; houd de koppeling tussen deelnemer en nummer bij in je eigen administratie.
+        {t(
+          "Elke uitnodiging maakt een pseudoniem account in deze campagne met een persoonlijke activeringslink voor de app. De Cockpit slaat geen namen of e-mailadressen op; houd de koppeling tussen deelnemer en nummer bij in je eigen administratie.",
+          "Each invitation creates a pseudonymous account in this campaign with a personal activation link for the app. The Cockpit stores no names or e-mail addresses; keep the link between participant and number in your own administration.",
+        )}
       </p>
       <form
         className="row"
@@ -206,13 +221,13 @@ function InvitePanel({ campaign }: { campaign: Campaign }) {
           invite.mutate();
         }}
       >
-        <label htmlFor="count">Aantal</label>
+        <label htmlFor="count">{t("Aantal", "Number")}</label>
         <input id="count" type="number" min={1} max={200} value={count} onChange={(e) => setCount(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} />
         <button type="submit" className="primary" disabled={invite.isPending || campaign.state === "ended"}>
-          {invite.isPending ? "Bezig…" : "Uitnodigingen maken"}
+          {invite.isPending ? t("Bezig…", "Working…") : t("Uitnodigingen maken", "Create invitations")}
         </button>
       </form>
-      {campaign.state === "ended" && <p className="hint">Deze campagne is afgelopen; verleng de einddatum om nog iemand uit te nodigen.</p>}
+      {campaign.state === "ended" && <p className="hint">{t("Deze campagne is afgelopen; verleng de einddatum om nog iemand uit te nodigen.", "This campaign has ended; extend the end date to invite anyone else.")}</p>}
       {invite.isError && <p className="error" role="alert">{explain(invite.error)}</p>}
       {invite.data && <InvitationCards campaign={campaign.name} invitations={invite.data} />}
     </div>
@@ -253,8 +268,8 @@ function SettingsPanel({ campaign }: { campaign: Campaign }) {
         save.mutate();
       }}
     >
-      <h2>Instellingen</h2>
-      <label htmlFor="language">Taal van de campagne</label>
+      <h2>{t("Instellingen", "Settings")}</h2>
+      <label htmlFor="language">{t("Taal van de campagne", "Language of the campaign")}</label>
       <select id="language" value={language} onChange={(e) => setLanguage(e.target.value)}>
         {LANGUAGES.map((l) => (
           <option key={l.code} value={l.code}>
@@ -262,26 +277,35 @@ function SettingsPanel({ campaign }: { campaign: Campaign }) {
           </option>
         ))}
       </select>
-      <label htmlFor="info">Infopagina voor deelnemers</label>
+      <label htmlFor="info">{t("Adres van de campagnepagina's", "Address of the campaign pages")}</label>
       <input id="info" type="url" value={infoURL} onChange={(e) => setInfoURL(e.target.value)} required />
+      <p className="hint">
+        {t(
+          "De app opent daaronder info/, faq/ en privacy/, bijvoorbeeld",
+          "The app opens info/, faq/ and privacy/ under it, for example",
+        )}{" "}
+        <a href={campaignPageUrl(infoURL, "info", language)} target="_blank" rel="noreferrer" className="mono">
+          {campaignPageUrl(infoURL, "info", language)}
+        </a>
+      </p>
       <div className="row">
         <div>
           <label htmlFor="start">Start</label>
           <input id="start" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="end">Einde</label>
+          <label htmlFor="end">{t("Einde", "End")}</label>
           <input id="end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
       </div>
-      {invalid && <p className="error">De einddatum moet na de startdatum liggen.</p>}
-      <p className="hint">Een datum leegmaken kan nog niet; app en lijst van een lopende campagne wijzig je niet.</p>
+      {invalid && <p className="error">{t("De einddatum moet na de startdatum liggen.", "The end date must be after the start date.")}</p>}
+      <p className="hint">{t("Een datum leegmaken kan nog niet; app en lijst van een lopende campagne wijzig je niet.", "A date cannot be cleared yet; the app and list of a running campaign do not change.")}</p>
       {save.isError && <p className="error" role="alert">{explain(save.error)}</p>}
       <div className="row">
         <button type="submit" className="primary" disabled={save.isPending || invalid}>
-          {save.isPending ? "Opslaan…" : "Opslaan"}
+          {save.isPending ? t("Opslaan…", "Saving…") : t("Opslaan", "Save")}
         </button>
-        {saved && !save.isPending && <span className="ok-text">Opgeslagen</span>}
+        {saved && !save.isPending && <span className="ok-text">{t("Opgeslagen", "Saved")}</span>}
       </div>
     </form>
   );
@@ -300,7 +324,7 @@ function MailPanel({ campaign }: { campaign: Campaign }) {
       setAlias(null);
     },
   });
-  if (setting.isPending) return <div className="panel muted">Mailinstelling laden…</div>;
+  if (setting.isPending) return <div className="panel muted">{t("Mailinstelling laden…", "Loading mail setting…")}</div>;
   if (setting.isError) return <div className="panel error">{explain(setting.error)}</div>;
   const m = setting.data;
   const aliasValue = alias ?? m.helpdesk_alias;
@@ -312,21 +336,31 @@ function MailPanel({ campaign }: { campaign: Campaign }) {
         save.mutate({ enabled: m.enabled, helpdesk_alias: aliasValue.trim().toLowerCase() });
       }}
     >
-      <h2>E-mail via energiegedrag.nl</h2>
+      <h2>{t("E-mail via energiegedrag.nl", "E-mail through energiegedrag.nl")}</h2>
       <label className="check">
         <input type="checkbox" checked={m.enabled} disabled={save.isPending} onChange={(e) => save.mutate({ enabled: e.target.checked, helpdesk_alias: m.helpdesk_alias })} />
-        Deze campagne mag de mailfaciliteit van energiegedrag.nl gebruiken
+        {t("Deze campagne mag de mailfaciliteit van energiegedrag.nl gebruiken", "This campaign may use the mail facility of energiegedrag.nl")}
       </label>
       <p className="hint">
-        Standaard uit. Uit betekent: de campagnebeheerder mailt uitnodigingen met het eigen mailprogramma, vanuit de{" "}
-        {kluis ? <a href={kluis} target={KLUIS_TAB} onClick={(e) => openTab(e, kluis, KLUIS_TAB)}>lokale kluis</a> : "lokale kluis"}. Er worden nergens mailwachtwoorden opgeslagen.
+        {t(
+          "Standaard uit. Uit betekent: de campagnebeheerder mailt uitnodigingen met het eigen mailprogramma, vanuit de",
+          "Off by default. Off means: the campaign manager mails invitations with their own mail program, from the",
+        )}{" "}
+        {kluis ? (
+          <a href={kluis} target={KLUIS_TAB} onClick={(e) => openTab(e, kluis, KLUIS_TAB)}>
+            {t("lokale kluis", "local vault")}
+          </a>
+        ) : (
+          t("lokale kluis", "local vault")
+        )}
+        . {t("Er worden nergens mailwachtwoorden opgeslagen.", "No mail passwords are stored anywhere.")}
       </p>
-      <label htmlFor="alias">Helpdeskadres van deze campagne</label>
+      <label htmlFor="alias">{t("Helpdeskadres van deze campagne", "Helpdesk address of this campaign")}</label>
       <input id="alias" type="email" placeholder="helpdesk-winter@energiegedrag.nl" value={aliasValue} onChange={(e) => setAlias(e.target.value)} />
       {save.isError && <p className="error" role="alert">{explain(save.error)}</p>}
       <div className="row">
         <button type="submit" disabled={save.isPending || alias === null}>
-          Opslaan
+          {t("Opslaan", "Save")}
         </button>
       </div>
     </form>
@@ -336,21 +370,23 @@ function MailPanel({ campaign }: { campaign: Campaign }) {
 function SourcesPanel({ sources }: { sources: Source[] }) {
   return (
     <details className="panel">
-      <summary>Databronnen van deze campagne ({sources.length})</summary>
+      <summary>
+        {t("Databronnen van deze campagne", "Data sources of this campaign")} ({sources.length})
+      </summary>
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Databron</th>
-              <th>Soort</th>
-              <th>Uploadschema</th>
-              <th>Te laat na</th>
+              <th>{t("Databron", "Data source")}</th>
+              <th>{t("Soort", "Kind")}</th>
+              <th>{t("Uploadschema", "Upload schedule")}</th>
+              <th>{t("Te laat na", "Late after")}</th>
             </tr>
           </thead>
           <tbody>
             {sources.map((s) => (
               <tr key={s.id}>
-                <td>{s.name || `Bron ${s.id}`}</td>
+                <td>{s.name || `${t("Bron", "Source")} ${s.id}`}</td>
                 <td>{categoryLabel[s.category] ?? s.category}</td>
                 <td className="mono small">{s.upload_schedule || "–"}</td>
                 <td>{durationLabel(s.notification_threshold)}</td>

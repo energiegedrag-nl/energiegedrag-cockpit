@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 import { describe, expect, it } from "vitest";
+import { setLanguagePreference } from "./preferences";
 import { describeVersion } from "./manuals";
+
+// The texts below are the Dutch ones; Node reports an English browser language.
+setLanguagePreference("nl");
 
 describe("describeVersion", () => {
   it("shows branch and short commit", () => {

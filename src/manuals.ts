@@ -4,6 +4,8 @@
 // admin token with the API first and passes the request to the manual server's internal admin port
 // (deploy/nginx.conf.template, MANUALS_UPSTREAM).
 
+import { t } from "./preferences";
+
 export type ManualsStatus = {
   source: string;
   branch?: string;
@@ -24,13 +26,18 @@ async function failure(response: Response): Promise<ManualsError> {
   } catch {
     // not JSON (nginx error page)
   }
-  if (response.status === 401 || response.status === 403) return new ManualsError("De server accepteert dit beheertoken niet. Log opnieuw in.");
+  if (response.status === 401 || response.status === 403) return new ManualsError(t("De server accepteert dit beheertoken niet. Log opnieuw in.", "The server does not accept this admin token. Log in again."));
   if (response.status === 404 || response.status === 405)
-    return new ManualsError("Deze Cockpit of handleidingenserver kent bijwerken nog niet (nieuwer image nodig, NFH_ADMIN_ADDR).");
-  if (response.status === 502 && detail) return new ManualsError(`Ophalen mislukt: ${detail}. De vorige versie blijft staan.`);
+    return new ManualsError(
+      t(
+        "Deze Cockpit of handleidingenserver kent bijwerken nog niet (nieuwer image nodig, NFH_ADMIN_ADDR).",
+        "This Cockpit or manual server cannot update yet (newer image needed, NFH_ADMIN_ADDR).",
+      ),
+    );
+  if (response.status === 502 && detail) return new ManualsError(t(`Ophalen mislukt: ${detail}. De vorige versie blijft staan.`, `Fetching failed: ${detail}. The previous version stays in place.`));
   if (response.status === 502 || response.status === 503 || response.status === 504)
-    return new ManualsError("De handleidingenserver is niet bereikbaar (MANUALS_UPSTREAM, NFH_ADMIN_ADDR).");
-  return new ManualsError(`Handleidingen: HTTP ${response.status}${detail ? `, ${detail}` : ""}.`);
+    return new ManualsError(t("De handleidingenserver is niet bereikbaar (MANUALS_UPSTREAM, NFH_ADMIN_ADDR).", "The manual server cannot be reached (MANUALS_UPSTREAM, NFH_ADMIN_ADDR)."));
+  return new ManualsError(`${t("Handleidingen", "Manuals")}: HTTP ${response.status}${detail ? `, ${detail}` : ""}.`);
 }
 
 export async function loadManualsStatus(token: string | null): Promise<ManualsStatus> {
@@ -46,9 +53,9 @@ export async function reloadManuals(token: string | null): Promise<ManualsStatus
   return (await response.json()) as ManualsStatus;
 }
 
-/** "prd" or "standaardbranch", then the short commit. */
+/** "prd" or "standaardbranch" (default branch), then the short commit. */
 export function describeVersion(s: ManualsStatus): string {
   const commit = s.commit ? s.commit.slice(0, 7) : "";
-  const branch = s.branch || (commit ? "standaardbranch" : "");
-  return [branch, commit].filter(Boolean).join(" @ ") || "lokale map";
+  const branch = s.branch || (commit ? t("standaardbranch", "default branch") : "");
+  return [branch, commit].filter(Boolean).join(" @ ") || t("lokale map", "local folder");
 }

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getToken } from "../api";
 import { formatDateTime } from "../format";
 import { describeVersion, loadManualsStatus, reloadManuals } from "../manuals";
+import { t } from "../preferences";
 
 /**
  * Which version of the manuals the app gets, and "Nu bijwerken" after a change was merged in needforheat-manuals.
@@ -28,7 +29,7 @@ export function ManualsPanel() {
     try {
       const s = await reloadManuals(getToken());
       queryClient.setQueryData(["manuals-status"], s);
-      setMessage(`Bijgewerkt naar ${describeVersion(s)}.`);
+      setMessage(t(`Bijgewerkt naar ${describeVersion(s)}.`, `Updated to ${describeVersion(s)}.`));
     } catch (e) {
       setFailure(e instanceof Error ? e.message : String(e));
     } finally {
@@ -39,22 +40,25 @@ export function ManualsPanel() {
   const s = status.data;
   return (
     <div className="panel">
-      <h2>Handleidingen</h2>
+      <h2>{t("Handleidingen", "Manuals")}</h2>
       {status.isError ? (
         <p className="warning">{status.error instanceof Error ? status.error.message : String(status.error)}</p>
       ) : s ? (
         <p>
-          Versie <span className="mono">{describeVersion(s)}</span>, opgehaald {formatDateTime(Date.parse(s.loaded_at) / 1000)}.
+          {t("Versie", "Version")} <span className="mono">{describeVersion(s)}</span>, {t("opgehaald", "fetched")}{" "}
+          {formatDateTime(Date.parse(s.loaded_at) / 1000)}.
         </p>
       ) : (
-        <p className="muted">Laden…</p>
+        <p className="muted">{t("Laden…", "Loading…")}</p>
       )}
       <p className="hint">
-        Na een wijziging in needforheat-manuals (namen, uitleg, FAQ, privacy): haal de handleidingen hier opnieuw op. Namen van
-        databronnen ziet een deelnemer binnen een dag in de app.
+        {t(
+          "Na een wijziging in needforheat-manuals (namen, uitleg, FAQ, privacy): haal de handleidingen hier opnieuw op. Namen van databronnen ziet een deelnemer binnen een dag in de app.",
+          "After a change in needforheat-manuals (names, explanations, FAQ, privacy): fetch the manuals again here. Participants see new data source names in the app within a day.",
+        )}
       </p>
       <button type="button" onClick={onClick} disabled={busy}>
-        {busy ? "Bijwerken…" : "Nu bijwerken"}
+        {busy ? t("Bijwerken…", "Updating…") : t("Nu bijwerken", "Update now")}
       </button>
       {message && <p className="ok-text">{message}</p>}
       {failure && (

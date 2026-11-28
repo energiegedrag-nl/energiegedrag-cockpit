@@ -22,9 +22,11 @@ describe("brand", () => {
     expect(mix("#1D4FE0", "#1D4FE0", 0.3)).toBe("#1d4fe0");
   });
 
-  it("defines every variable in light and dark mode", () => {
+  it("defines every variable in light mode, and in dark mode for the computer's setting and for a chosen one", () => {
     const css = brandCss();
-    Object.keys(cockpitVariables(brand.light)).forEach((k) => expect(css.match(new RegExp(`--${k}:`, "g"))).toHaveLength(2));
+    Object.keys(cockpitVariables(brand.light)).forEach((k) => expect(css.match(new RegExp(`--${k}:`, "g"))).toHaveLength(3));
+    expect(css).toContain(':root:not([data-theme="light"])');
+    expect(css).toContain(':root[data-theme="dark"]');
   });
 
   (["light", "dark"] as const).forEach((mode) => {

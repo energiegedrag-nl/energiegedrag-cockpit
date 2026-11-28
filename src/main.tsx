@@ -6,7 +6,9 @@ import { App } from "./App";
 import { ApiError, setToken } from "./api";
 import "./styles.css";
 import { applyBrand } from "./brand";
+import { applyPreferences } from "./preferences";
 
+applyPreferences();
 applyBrand();
 
 const queryClient = new QueryClient({

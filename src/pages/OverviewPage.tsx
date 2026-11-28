@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api, explain } from "../api";
 import { campaignStateLabel, formatDate, formatDateTime } from "../format";
 import { ManualsPanel } from "./ManualsPanel";
+import { t } from "../preferences";
 
 export function OverviewPage() {
   const overview = useQuery({ queryKey: ["overview"], queryFn: () => api.overview() });
 
-  if (overview.isPending) return <p className="muted">Campagnes laden…</p>;
+  if (overview.isPending) return <p className="muted">{t("Campagnes laden…", "Loading campaigns…")}</p>;
   if (overview.isError) return <p className="error" role="alert">{explain(overview.error)}</p>;
 
   const { campaigns, apps, data_source_lists: lists } = overview.data;
@@ -17,15 +18,18 @@ export function OverviewPage() {
     <>
       <div className="page-head">
         <div>
-          <h1>Campagnes</h1>
+          <h1>{t("Campagnes", "Campaigns")}</h1>
           <p className="muted">
             {campaigns.length === 0
-              ? "Nog geen campagnes."
-              : `${campaigns.length} campagne${campaigns.length === 1 ? "" : "s"}, waarvan ${running} lopend. Bijgewerkt ${formatDateTime(overview.data.generated_at)}.`}
+              ? t("Nog geen campagnes.", "No campaigns yet.")
+              : t(
+                  `${campaigns.length} campagne${campaigns.length === 1 ? "" : "s"}, waarvan ${running} lopend. Bijgewerkt ${formatDateTime(overview.data.generated_at)}.`,
+                  `${campaigns.length} campaign${campaigns.length === 1 ? "" : "s"}, ${running} running. Updated ${formatDateTime(overview.data.generated_at)}.`,
+                )}
           </p>
         </div>
         <a className="button primary" href="#/nieuw">
-          Nieuwe campagne
+          {t("Nieuwe campagne", "New campaign")}
         </a>
       </div>
 
@@ -34,12 +38,12 @@ export function OverviewPage() {
           <table>
             <thead>
               <tr>
-                <th>Campagne</th>
-                <th>Status</th>
-                <th>Looptijd</th>
-                <th className="num">Deelnemers</th>
-                <th className="num">Geactiveerd</th>
-                <th>Databronnen</th>
+                <th>{t("Campagne", "Campaign")}</th>
+                <th>{t("Status", "State")}</th>
+                <th>{t("Looptijd", "Period")}</th>
+                <th className="num">{t("Deelnemers", "Participants")}</th>
+                <th className="num">{t("Geactiveerd", "Activated")}</th>
+                <th>{t("Databronnen", "Data sources")}</th>
               </tr>
             </thead>
             <tbody>
@@ -72,7 +76,7 @@ export function OverviewPage() {
         <div className="panel">
           <h2>Apps</h2>
           {apps.length === 0 ? (
-            <p className="muted">Nog geen app ingericht.</p>
+            <p className="muted">{t("Nog geen app ingericht.", "No app set up yet.")}</p>
           ) : (
             <ul className="plain">
               {apps.map((a) => (
@@ -85,19 +89,24 @@ export function OverviewPage() {
           )}
         </div>
         <div className="panel">
-          <h2>Databronnenlijsten</h2>
+          <h2>{t("Databronnenlijsten", "Data source lists")}</h2>
           {lists.length === 0 ? (
-            <p className="muted">Nog geen lijsten ingericht.</p>
+            <p className="muted">{t("Nog geen lijsten ingericht.", "No lists set up yet.")}</p>
           ) : (
             <ul className="plain">
               {lists.map((l) => (
                 <li key={l.id}>
-                  <strong>{l.name}</strong> <span className="muted small">({l.items} databronnen)</span>
+                  <strong>{l.name}</strong> <span className="muted small">({l.items} {t("databronnen", "data sources")})</span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="hint">Apps, apparaattypes en lijsten maak je nu nog via de beheer-API van needforheat-server-api; dat komt in een volgende versie in de Cockpit.</p>
+          <p className="hint">
+            {t(
+              "Apps, apparaattypes en lijsten maak je nu nog via de beheer-API van needforheat-server-api; dat komt in een volgende versie in de Cockpit.",
+              "Apps, device types and lists are still created through the admin API of needforheat-server-api; a later version brings that into the Cockpit.",
+            )}
+          </p>
         </div>
         <ManualsPanel />
       </section>
