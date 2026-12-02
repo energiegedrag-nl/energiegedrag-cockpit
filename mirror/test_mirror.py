@@ -89,6 +89,45 @@ class MirrorTest(unittest.TestCase):
             self.assertTrue(stat.S_IMODE((target / "manifest.json").stat().st_mode) & stat.S_IROTH)
 
 
+class ReleasesTest(unittest.TestCase):
+    """A release missing from the (lagging) anonymous release list is found through the newest tags."""
+
+    def fake_get(self, responses):
+        def get(url, api=False):
+            for suffix, body in responses.items():
+                if url.endswith(suffix):
+                    if isinstance(body, Exception):
+                        raise body
+                    return json.dumps(body).encode()
+            raise AssertionError(url)
+        return get
+
+    def test_tag_missing_from_list_is_fetched(self):
+        responses = {
+            "/releases?per_page=20": [{"tag_name": "v2.0.0-rc.5"}],
+            f"/tags?per_page={mirror.RECENT_TAGS}": [{"name": "v2.0.0-rc.6"}, {"name": "v2.0.0-rc.5"}, {"name": "debug/x"},
+                                                     {"name": "v1.0.0"}],
+            "/releases/tags/v2.0.0-rc.6": {"tag_name": "v2.0.0-rc.6"},
+            "/releases/tags/v1.0.0": urllib.error.HTTPError("u", 404, "Not Found", {}, None),
+        }
+        problems = []
+        with mock.patch.object(mirror, "get", side_effect=self.fake_get(responses)):
+            releases = mirror.releases_of("org/lrm", problems.append)
+        self.assertEqual([r["tag_name"] for r in releases], ["v2.0.0-rc.6", "v2.0.0-rc.5"])
+        self.assertEqual(problems, [])  # a tag without a release (404) is not a problem; debug/x is not even asked
+
+    def test_tags_failing_keeps_the_list(self):
+        responses = {
+            "/releases?per_page=20": [{"tag_name": "v1"}],
+            f"/tags?per_page={mirror.RECENT_TAGS}": RuntimeError("rate limit"),
+        }
+        problems = []
+        with mock.patch.object(mirror, "get", side_effect=self.fake_get(responses)):
+            releases = mirror.releases_of("org/lrm", problems.append)
+        self.assertEqual([r["tag_name"] for r in releases], ["v1"])
+        self.assertEqual(len(problems), 1)
+
+
 class TriggerTest(unittest.TestCase):
     """ "Nu ophalen": status.json, queueing during a run, at most one extra run a minute."""
 

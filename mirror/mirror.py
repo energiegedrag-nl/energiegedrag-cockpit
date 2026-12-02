@@ -19,7 +19,8 @@ Standard library only. Configuration through environment variables:
   MIRROR_TRIGGER   host:port for "fetch now" (POST /refresh), default 0.0.0.0:8090; empty = off. Not published:
                    the Cockpit's nginx forwards it only after the API accepted the admin token. At most one extra
                    run a minute, so the GitHub API limit holds.
-  GITHUB_TOKEN     optional, raises the GitHub API rate limit
+  GITHUB_TOKEN     optional but recommended: raises the GitHub API rate limit, and an authenticated release list
+                   shows a new release at once (the anonymous list lagged 10+ minutes on 2-12-2026)
 
 Every run writes status.json (running, started_at, finished_at, ok, builds, problems, next_run_at) next to index.json,
 so the flash station can show when the mirror last fetched and whether it is fetching now.
@@ -171,6 +172,36 @@ def get_optional(url: str) -> str | None:
         raise
 
 
+# How many of the newest git tags to check for a release that the release list does not show (yet).
+RECENT_TAGS = 5
+
+
+def releases_of(repo: str, warn) -> list[dict]:
+    """The repository's recent releases. The anonymous release list can lag behind for minutes after a release is
+    published (rc.6 of the living-room module firmware was still missing 10 minutes later, 2-12-2026, while the single
+    release and the authenticated list showed it), so the newest tags missing from the list are fetched one by one."""
+    releases = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=20", api=True))
+    known = {r.get("tag_name") for r in releases}
+    try:
+        tags = json.loads(get(f"https://api.github.com/repos/{repo}/tags?per_page={RECENT_TAGS}", api=True))
+    except Exception as e:  # the list alone still works
+        warn(f"{repo}: tags: {e}")
+        return releases
+    extra = []
+    for t in tags[:RECENT_TAGS]:
+        name = t.get("name", "")
+        if name in known or not SAFE_NAME.match(name):
+            continue
+        try:
+            extra.append(json.loads(get(f"https://api.github.com/repos/{repo}/releases/tags/{name}", api=True)))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:  # 404: a tag without a (published) release
+                warn(f"{repo} {name}: {e}")
+        except Exception as e:
+            warn(f"{repo} {name}: {e}")
+    return extra + releases
+
+
 def mirror_asset(out: Path, repo: str, release: dict, asset: dict, sdkconfig: dict[str, str], device_type: str) -> dict:
     tag = release["tag_name"]
     variant = variant_of(asset["name"], repo.split("/")[1], tag)
@@ -237,7 +268,7 @@ def run(out: Path, repos: list[str]) -> tuple[int, list[str]]:
 
     for repo in repos:
         try:
-            releases = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=20", api=True))
+            releases = releases_of(repo, warn)
         except Exception as e:  # keep mirroring the other repositories
             warn(f"{repo}: {e}")
             continue
