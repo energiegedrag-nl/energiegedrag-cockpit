@@ -19,7 +19,8 @@ Standard library only. Configuration through environment variables:
   MIRROR_TRIGGER   host:port for "fetch now" (POST /refresh), default 0.0.0.0:8090; empty = off. Not published:
                    the Cockpit's nginx forwards it only after the API accepted the admin token. At most one extra
                    run a minute, so the GitHub API limit holds.
-  GITHUB_TOKEN     optional, raises the GitHub API rate limit
+  GITHUB_TOKEN     optional but recommended: raises the GitHub API rate limit, and an authenticated release list
+                   shows a new release at once (the anonymous list lagged 10+ minutes on 2-12-2026)
 
 Every run writes status.json (running, started_at, finished_at, ok, builds, problems, next_run_at) next to index.json,
 so the flash station can show when the mirror last fetched and whether it is fetching now.
@@ -154,12 +155,23 @@ def device_type_of(main_cpp: str) -> str:
 
 def get(url: str, api: bool = False) -> bytes:
     headers = {"User-Agent": "energiegedrag-cockpit-firmware-mirror"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
     if api:
         headers["Accept"] = "application/vnd.github+json"
-        if os.environ.get("GITHUB_TOKEN"):
-            headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-        return response.read()
+        if token:
+            headers["Authorization"] = "Bearer " + token
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as e:
+        # A wrong or expired token gives 401 on every call (2-12-2026: a token with a stray character emptied the
+        # flash station). The repositories are public: try once more without it, and say so.
+        if e.code != 401 or "Authorization" not in headers:
+            raise
+        print(f"GITHUB_TOKEN refused (401), continuing without it: {url}", file=sys.stderr)
+        del headers["Authorization"]
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return response.read()
 
 
 def get_optional(url: str) -> str | None:
@@ -169,6 +181,36 @@ def get_optional(url: str) -> str | None:
         if e.code == 404:
             return None
         raise
+
+
+# How many of the newest git tags to check for a release that the release list does not show (yet).
+RECENT_TAGS = 5
+
+
+def releases_of(repo: str, warn) -> list[dict]:
+    """The repository's recent releases. The anonymous release list can lag behind for minutes after a release is
+    published (rc.6 of the living-room module firmware was still missing 10 minutes later, 2-12-2026, while the single
+    release and the authenticated list showed it), so the newest tags missing from the list are fetched one by one."""
+    releases = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=20", api=True))
+    known = {r.get("tag_name") for r in releases}
+    try:
+        tags = json.loads(get(f"https://api.github.com/repos/{repo}/tags?per_page={RECENT_TAGS}", api=True))
+    except Exception as e:  # the list alone still works
+        warn(f"{repo}: tags: {e}")
+        return releases
+    extra = []
+    for t in tags[:RECENT_TAGS]:
+        name = t.get("name", "")
+        if name in known or not SAFE_NAME.match(name):
+            continue
+        try:
+            extra.append(json.loads(get(f"https://api.github.com/repos/{repo}/releases/tags/{name}", api=True)))
+        except urllib.error.HTTPError as e:
+            if e.code != 404:  # 404: a tag without a (published) release
+                warn(f"{repo} {name}: {e}")
+        except Exception as e:
+            warn(f"{repo} {name}: {e}")
+    return extra + releases
 
 
 def mirror_asset(out: Path, repo: str, release: dict, asset: dict, sdkconfig: dict[str, str], device_type: str) -> dict:
@@ -237,7 +279,7 @@ def run(out: Path, repos: list[str]) -> tuple[int, list[str]]:
 
     for repo in repos:
         try:
-            releases = json.loads(get(f"https://api.github.com/repos/{repo}/releases?per_page=20", api=True))
+            releases = releases_of(repo, warn)
         except Exception as e:  # keep mirroring the other repositories
             warn(f"{repo}: {e}")
             continue
@@ -281,6 +323,11 @@ def run(out: Path, repos: list[str]) -> tuple[int, list[str]]:
                     "published_at": nfh["published_at"],
                     "manifest": f"{repo.split('/')[1]}/{nfh['tag']}/{nfh['variant']}/manifest.json",
                 })
+    if not entries and problems and (out / "index.json").is_file():
+        # Nothing worked (GitHub down, rate limit, a bad token): keep the last good index instead of an empty flash
+        # station; the problems are in status.json.
+        warn("no builds this run: kept the previous index.json")
+        return 0, problems
     index = {"generated_at": int(time.time()), "firmware": entries}
     tmp = out / ".index.json.tmp"
     tmp.write_text(json.dumps(index, indent=2))

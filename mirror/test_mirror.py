@@ -89,6 +89,68 @@ class MirrorTest(unittest.TestCase):
             self.assertTrue(stat.S_IMODE((target / "manifest.json").stat().st_mode) & stat.S_IROTH)
 
 
+class ReleasesTest(unittest.TestCase):
+    """A release missing from the (lagging) anonymous release list is found through the newest tags."""
+
+    def fake_get(self, responses):
+        def get(url, api=False):
+            for suffix, body in responses.items():
+                if url.endswith(suffix):
+                    if isinstance(body, Exception):
+                        raise body
+                    return json.dumps(body).encode()
+            raise AssertionError(url)
+        return get
+
+    def test_tag_missing_from_list_is_fetched(self):
+        responses = {
+            "/releases?per_page=20": [{"tag_name": "v2.0.0-rc.5"}],
+            f"/tags?per_page={mirror.RECENT_TAGS}": [{"name": "v2.0.0-rc.6"}, {"name": "v2.0.0-rc.5"}, {"name": "debug/x"},
+                                                     {"name": "v1.0.0"}],
+            "/releases/tags/v2.0.0-rc.6": {"tag_name": "v2.0.0-rc.6"},
+            "/releases/tags/v1.0.0": urllib.error.HTTPError("u", 404, "Not Found", {}, None),
+        }
+        problems = []
+        with mock.patch.object(mirror, "get", side_effect=self.fake_get(responses)):
+            releases = mirror.releases_of("org/lrm", problems.append)
+        self.assertEqual([r["tag_name"] for r in releases], ["v2.0.0-rc.6", "v2.0.0-rc.5"])
+        self.assertEqual(problems, [])  # a tag without a release (404) is not a problem; debug/x is not even asked
+
+    def test_tags_failing_keeps_the_list(self):
+        responses = {
+            "/releases?per_page=20": [{"tag_name": "v1"}],
+            f"/tags?per_page={mirror.RECENT_TAGS}": RuntimeError("rate limit"),
+        }
+        problems = []
+        with mock.patch.object(mirror, "get", side_effect=self.fake_get(responses)):
+            releases = mirror.releases_of("org/lrm", problems.append)
+        self.assertEqual([r["tag_name"] for r in releases], ["v1"])
+        self.assertEqual(len(problems), 1)
+
+
+class KeepIndexTest(unittest.TestCase):
+    def test_failed_run_keeps_the_previous_index(self):
+        with tempfile.TemporaryDirectory() as d,                 mock.patch.object(mirror, "get", side_effect=urllib.error.HTTPError("u", 500, "x", {}, None)):
+            (Path(d) / "index.json").write_text('{"firmware": [1]}')
+            n, problems = mirror.run(Path(d), ["org/a"])
+            self.assertEqual(n, 0)
+            self.assertTrue(problems)
+            self.assertEqual(json.loads((Path(d) / "index.json").read_text())["firmware"], [1])
+
+    def test_bad_token_falls_back_to_anonymous(self):
+        calls = []
+
+        def urlopen(request, timeout):
+            calls.append(request.get_header("Authorization"))
+            if request.get_header("Authorization"):
+                raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+            return io.BytesIO(b"ok")
+
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "bad"}),                 mock.patch.object(mirror.urllib.request, "urlopen", side_effect=urlopen):
+            self.assertEqual(mirror.get("https://api.github.com/x", api=True), b"ok")
+        self.assertEqual(calls, ["Bearer bad", None])
+
+
 class TriggerTest(unittest.TestCase):
     """ "Nu ophalen": status.json, queueing during a run, at most one extra run a minute."""
 
