@@ -155,12 +155,23 @@ def device_type_of(main_cpp: str) -> str:
 
 def get(url: str, api: bool = False) -> bytes:
     headers = {"User-Agent": "energiegedrag-cockpit-firmware-mirror"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
     if api:
         headers["Accept"] = "application/vnd.github+json"
-        if os.environ.get("GITHUB_TOKEN"):
-            headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
-        return response.read()
+        if token:
+            headers["Authorization"] = "Bearer " + token
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return response.read()
+    except urllib.error.HTTPError as e:
+        # A wrong or expired token gives 401 on every call (2-12-2026: a token with a stray character emptied the
+        # flash station). The repositories are public: try once more without it, and say so.
+        if e.code != 401 or "Authorization" not in headers:
+            raise
+        print(f"GITHUB_TOKEN refused (401), continuing without it: {url}", file=sys.stderr)
+        del headers["Authorization"]
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120) as response:
+            return response.read()
 
 
 def get_optional(url: str) -> str | None:
@@ -312,6 +323,11 @@ def run(out: Path, repos: list[str]) -> tuple[int, list[str]]:
                     "published_at": nfh["published_at"],
                     "manifest": f"{repo.split('/')[1]}/{nfh['tag']}/{nfh['variant']}/manifest.json",
                 })
+    if not entries and problems and (out / "index.json").is_file():
+        # Nothing worked (GitHub down, rate limit, a bad token): keep the last good index instead of an empty flash
+        # station; the problems are in status.json.
+        warn("no builds this run: kept the previous index.json")
+        return 0, problems
     index = {"generated_at": int(time.time()), "firmware": entries}
     tmp = out / ".index.json.tmp"
     tmp.write_text(json.dumps(index, indent=2))

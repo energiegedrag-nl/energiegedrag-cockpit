@@ -128,6 +128,29 @@ class ReleasesTest(unittest.TestCase):
         self.assertEqual(len(problems), 1)
 
 
+class KeepIndexTest(unittest.TestCase):
+    def test_failed_run_keeps_the_previous_index(self):
+        with tempfile.TemporaryDirectory() as d,                 mock.patch.object(mirror, "get", side_effect=urllib.error.HTTPError("u", 500, "x", {}, None)):
+            (Path(d) / "index.json").write_text('{"firmware": [1]}')
+            n, problems = mirror.run(Path(d), ["org/a"])
+            self.assertEqual(n, 0)
+            self.assertTrue(problems)
+            self.assertEqual(json.loads((Path(d) / "index.json").read_text())["firmware"], [1])
+
+    def test_bad_token_falls_back_to_anonymous(self):
+        calls = []
+
+        def urlopen(request, timeout):
+            calls.append(request.get_header("Authorization"))
+            if request.get_header("Authorization"):
+                raise urllib.error.HTTPError(request.full_url, 401, "Unauthorized", {}, None)
+            return io.BytesIO(b"ok")
+
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "bad"}),                 mock.patch.object(mirror.urllib.request, "urlopen", side_effect=urlopen):
+            self.assertEqual(mirror.get("https://api.github.com/x", api=True), b"ok")
+        self.assertEqual(calls, ["Bearer bad", None])
+
+
 class TriggerTest(unittest.TestCase):
     """ "Nu ophalen": status.json, queueing during a run, at most one extra run a minute."""
 
