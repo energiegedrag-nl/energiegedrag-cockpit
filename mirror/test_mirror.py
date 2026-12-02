@@ -38,6 +38,10 @@ class MirrorTest(unittest.TestCase):
         with self.assertRaises(mirror.Refused):
             mirror.chip_of(b"\0" * 32)
 
+    def test_sdkconfig_defaults_of_esp_idf_6(self):
+        text = "# Flash and partitions\nCONFIG_PARTITION_TABLE_CUSTOM=y\nCONFIG_PARTITION_TABLE_OFFSET=0xF000\n"
+        self.assertEqual(mirror.check_sdkconfig(mirror.sdkconfig_values(text)), 0xF000)
+
     def test_layout_uses_sdkconfig_offset(self):
         images = {"bootloader.bin": bootloader(), "partitions.bin": TABLE, "ota_data_initial.bin": b"\xff" * 8192,
                   "firmware.bin": b"\xe9" + b"\0" * 1000}

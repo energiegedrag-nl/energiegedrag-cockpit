@@ -6,7 +6,7 @@ GitHub reports, unpacks the images and writes a manifest in the ESP Web Tools fo
 SHA-256 per part. The Cockpit serves the result under /firmware/, so the browser flashes from its own origin.
 
 Offsets: the bootloader offset follows from the chip (read from the bootloader image header), the partition table
-offset from CONFIG_PARTITION_TABLE_OFFSET in the repository's sdkconfig at the release tag, otadata and the app from
+offset from CONFIG_PARTITION_TABLE_OFFSET in the repository's sdkconfig (ESP-IDF 6: sdkconfig.defaults) at the release tag, otadata and the app from
 the partition table itself.
 
 Builds that enable secure boot or flash encryption are refused: their bootloader would burn eFuses on first boot,
@@ -250,9 +250,13 @@ def run(out: Path, repos: list[str]) -> tuple[int, list[str]]:
                 continue
             raw = f"https://raw.githubusercontent.com/{repo}/{tag}"
             try:
+                # ESP-IDF 4.2 firmware keeps the full sdkconfig in git; ESP-IDF 6 firmware only sdkconfig.defaults
+                # (options left out are ESP-IDF defaults: no secure boot, no flash encryption, table at 0x8000).
                 text = get_optional(f"{raw}/sdkconfig")
                 if text is None:
-                    raise Refused("no sdkconfig at this tag")
+                    text = get_optional(f"{raw}/sdkconfig.defaults")
+                if text is None:
+                    raise Refused("no sdkconfig or sdkconfig.defaults at this tag")
                 sdkconfig = sdkconfig_values(text)
                 device_type = device_type_of(get_optional(f"{raw}/src/main.cpp") or "")
             except Refused as e:
