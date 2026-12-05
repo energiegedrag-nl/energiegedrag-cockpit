@@ -23,7 +23,7 @@ A NeedForHeat campaign used to be set up and followed with `curl` calls and data
 
 The Cockpit stores no names or e-mail addresses: participants are account numbers. Keep the link between a person and a number in your own administration.
 
-The design is described in [docs/ontwerp.md](docs/ontwerp.md) and [docs/kluis.md](docs/kluis.md) (Dutch). The interface is in Dutch and English, and light or dark: both follow the computer unless chosen otherwise in the top bar (kept in the browser), as in the app. Later phases (OIDC login, server-side mail) are listed in the [`cockpit` TODO](https://github.com/energiegedrag-nl/needforheat-server-api/blob/main/TODO.md#cockpit).
+How to flash, label and track devices for a campaign: [docs/deploying-devices.md](docs/deploying-devices.md). The design is described in [docs/ontwerp.md](docs/ontwerp.md) and [docs/kluis.md](docs/kluis.md) (Dutch). The interface is in Dutch and English, and light or dark: both follow the computer unless chosen otherwise in the top bar (kept in the browser), as in the app. Later phases (OIDC login, server-side mail) are listed in the [`cockpit` TODO](https://github.com/energiegedrag-nl/needforheat-server-api/blob/main/TODO.md#cockpit).
 
 ## Deploying
 
