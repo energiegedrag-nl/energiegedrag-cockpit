@@ -88,7 +88,7 @@ export const inventoryEventLabel: Record<InventoryEventName, string> = {
 
 /** "energiegedrag-nl/needforheat-p1-reader-firmware" -> "p1-reader" */
 export function firmwareLabel(repo: string): string {
-  return repo.replace(/^.*\//, "").replace(/^(needforheat|twomes)-/, "").replace(/-firmware$/, "");
+  return repo.replace(/^.*\//, "").replace(/^(needforheat|nfh|twomes)-/, "").replace(/-firmware$/, "");
 }
 
 export const categoryLabel: Record<string, string> = {

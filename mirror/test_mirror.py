@@ -68,8 +68,8 @@ class MirrorTest(unittest.TestCase):
         self.assertEqual(mirror.variant_of("twomes-presence-detector_M5STACK_COREINK_v1.0.0.zip", "x", "v1.0.0"), "M5STACK_COREINK")
         with self.assertRaises(mirror.Refused):
             mirror.variant_of("a_../../etc_v1.zip", "x", "v1")
-        self.assertEqual(mirror.device_type_of('constexpr const char *DEVICE_TYPE_NAME = "twomes-p1-reader-firmware";'),
-                         "twomes-p1-reader-firmware")
+        self.assertEqual(mirror.device_type_of('constexpr const char *DEVICE_TYPE_NAME = "nfh-p1-reader-firmware";'),
+                         "nfh-p1-reader-firmware")
 
     @unittest.skipIf(os.name == "nt", "POSIX file modes")
     def test_mirrored_variant_is_readable_by_others(self):

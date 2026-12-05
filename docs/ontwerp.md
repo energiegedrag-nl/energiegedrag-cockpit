@@ -114,7 +114,7 @@ Een webportaal voor "energiedokters" (eerst onderzoekers, later energieadviseurs
 
 ### Per-apparaatgegevens via NVS
 
-- De firmware leest per-apparaatinstellingen uit de NVS-partitie (`nvs.csv` in de repo's: nu `twomes_storage/mac_addresses`, de statische Bluetooth-adressen voor aanwezigheidsdetectie).
+- De firmware leest per-apparaatinstellingen uit de NVS-partitie (`nvs.csv` in de repo's: nu `nfh_storage/mac_addresses` (generic firmware vóór de hernoeming: `twomes_storage`), de statische Bluetooth-adressen voor aanwezigheidsdetectie).
 - De Cockpit laat de server een **NVS-image per apparaat** maken met Espressifs `esp-idf-nvs-partition-gen` (Python, Apache-2.0) en flasht dat mee op de NVS-offset. Daarmee kunnen per huishouden de Bluetooth-adressen en, na een kleine firmwarewijziging, de **serverhostnaam** en de campagne zonder herbouwen worden meegegeven.
 
 ### Stroom op het flashstation

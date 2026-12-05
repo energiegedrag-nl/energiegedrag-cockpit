@@ -63,7 +63,7 @@ EVENTS = {}
 
 def inv_add(mac, name, state, account=None, in_use=None, age=D):
     i = len(INVENTORY) + 1
-    INVENTORY[i] = {"id": i, "mac": mac, "chip": "ESP32", "device_type": "twomes-p1-reader-firmware", "name": name,
+    INVENTORY[i] = {"id": i, "mac": mac, "chip": "ESP32", "device_type": "nfh-p1-reader-firmware", "name": name,
                     "firmware": "energiegedrag-nl/needforheat-p1-reader-firmware", "firmware_version": "v1.0.0 ESP32DEV_PRODUCTION_SERVER",
                     "state": state, "account_id": account, "note": "", "created_at": NOW - age, "updated_at": NOW - age // 2, "in_use": in_use}
     EVENTS[i] = [{"id": 1, "at": NOW - age, "event": "flash", "state": "flashed", "account_id": None, "details": "v1.0.0"}]
