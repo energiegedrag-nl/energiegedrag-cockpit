@@ -7,6 +7,7 @@
 Same approach as AnonyMate (web/maak.py there):
 - Pyodide is pinned in ONE place (PYODIDE_VERSION). Files come from jsDelivr only at build time, into a cache, and are
   checked: the runtime against kluis/pyodide-sha256.json, every package wheel against the sha256 in pyodide-lock.json.
+  Two wheels that Pyodide does not have come from PyPI, checked against the sha256 in WHEELS.
   A mismatch fails the build. The browser never contacts jsDelivr.
 - Reproducible: the same commit gives byte-identical files. Text files are written with LF, the Python package is
   zipped in a fixed order with fixed timestamps, nothing contains a path or the time of the build.
@@ -38,6 +39,15 @@ PYODIDE_URL = "https://cdn.jsdelivr.net/pyodide/v{versie}/full/{naam}"
 RUNTIME = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]
 # pyodide.mjs: the worker is a module worker (this Pyodide refuses classic workers).
 PACKAGES = ["cryptography"]  # sqlite3 is part of the standard library in this Pyodide
+# Pure Python wheels that Pyodide does not have, from PyPI: file name, address and sha256 (for the shipping sheets).
+WHEELS = [
+    ("pypdf-6.13.0-py3-none-any.whl",
+     "https://files.pythonhosted.org/packages/9d/70/16942ec95d32187d8679ce8419cee2d5c0dbe90fa3ac1b307daea4c86da9/pypdf-6.13.0-py3-none-any.whl",
+     "de1294ae49d6956edb4e5c41527fb9e8716ddd2b120f2185c68aab784d4ffe60"),
+    ("segno-1.6.6-py3-none-any.whl",
+     "https://files.pythonhosted.org/packages/d6/02/12c73fd423eb9577b97fc1924966b929eff7074ae6b2e15dd3d30cb9e4ae/segno-1.6.6-py3-none-any.whl",
+     "28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7"),
+]
 WEB_FILES = ["index.html", "app.js", "worker.js", "kluis.css", "controleer.html"]
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 
@@ -64,12 +74,12 @@ def commit_of_checkout() -> str:
         return ""
 
 
-def fetch(name: str, expected: str | None) -> Path:
+def fetch(name: str, expected: str | None, url: str | None = None) -> Path:
     path = CACHE / PYODIDE_VERSION / name
     if not path.exists():
         print(f"downloaden: {name}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(PYODIDE_URL.format(versie=PYODIDE_VERSION, naam=name), timeout=120) as r:
+        with urllib.request.urlopen(url or PYODIDE_URL.format(versie=PYODIDE_VERSION, naam=name), timeout=120) as r:
             tmp = path.with_name(path.name + ".deel")
             tmp.write_bytes(r.read())
             tmp.replace(path)
@@ -109,6 +119,9 @@ def pyodide(dist: Path) -> list[str]:
     for name in names:
         info = lock["packages"][name]
         shutil.copyfile(fetch(info["file_name"], info["sha256"]), target / info["file_name"])
+    for name, url, digest in WHEELS:
+        shutil.copyfile(fetch(name, digest, url), target / name)
+        names.append(name.split("-")[0])
     return names
 
 
@@ -122,7 +135,8 @@ def package_zip(dist: Path) -> dict:
             info.external_attr = 0o644 << 16
             z.writestr(info, text_lf(f))
     data = path.read_bytes()
-    return {"zip": "kluis.zip", "sha256": sha256(data), "version": version(), "pyodide": PYODIDE_VERSION}
+    return {"zip": "kluis.zip", "sha256": sha256(data), "version": version(), "pyodide": PYODIDE_VERSION,
+            "wheels": [{"file": f"pyodide/{name}", "sha256": digest} for name, _, digest in WHEELS]}
 
 
 def listing(dist: Path) -> dict:

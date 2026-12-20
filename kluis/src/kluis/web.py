@@ -13,10 +13,11 @@ import sys
 import time
 import traceback
 
-from . import age, db, mail
+from . import age, db, mail, verzenden
 
 _identity: age.Identity | None = None
 _db: db.Database | None = None
+_labels: bytes | None = None  # the PDF with labels from PostNL, until it is replaced or the vault locks
 
 
 class UserError(Exception):
@@ -160,9 +161,10 @@ def ontvanger_verwijderen(publieke_sleutel: str) -> dict:
 
 
 def vergrendelen() -> dict:
-    global _identity, _db
+    global _identity, _db, _labels
     _identity = None
     _db = None
+    _labels = None
     return {}
 
 
@@ -279,13 +281,115 @@ def gemaild(ids: list[int], hoe: str) -> dict:
     return {}
 
 
+# ---- shipping --------------------------------------------------------------------------------------------------------
+# vellen (PDF, QR code) is imported when needed: it loads two libraries, and opening the vault should stay quick.
+
+def _shift() -> tuple[float, float]:
+    d = _need_db()
+    return float(d.meta("printer_x", "0")), float(d.meta("printer_y", "0"))
+
+
+def verzendinstellingen(campagne_id: int) -> dict:
+    """campagne_id 0: the defaults. `eigen`: what is filled in here; `geldend`: what applies."""
+    d = _need_db()
+    x, y = _shift()
+    return {"eigen": verzenden.own_settings(d, campagne_id), "geldend": verzenden.settings(d, campagne_id), "printer_x": x, "printer_y": y}
+
+
+def verzendinstellingen_opslaan(campagne_id: int, velden: dict) -> dict:
+    _wrap(verzenden.save_settings, _need_db(), campagne_id, velden)
+    return verzendinstellingen(campagne_id)
+
+
+def printer_opslaan(x: float, y: float) -> dict:
+    if not (abs(x) <= 10 and abs(y) <= 10):  # also refuses NaN
+        raise UserError("Een verschuiving is hoogstens 10 mm.")
+    d = _need_db()
+    d.set_meta("printer_x", str(float(x)))
+    d.set_meta("printer_y", str(float(y)))
+    return {}
+
+
+def zendingen() -> list[dict]:
+    """Who can get a box: invited, with a link, not stopped. With what is wrong with the address, if anything."""
+    d = _need_db()
+    out = []
+    for p in d.participants():
+        if not p["account_id"] or not p["uitnodiging_url"] or p["gestopt_op"]:
+            continue
+        try:
+            verzenden.address(p)
+            error = ""
+        except db.VaultError as e:
+            error = str(e)
+        out.append({"id": p["id"], "naam": p["naam"], "plaats": p["plaats"], "campagne_id": p["campagne_id"], "fout": error,
+                    "vel_op": verzenden.shipment(d, p["id"]).get("vel_op")})
+    return out
+
+
+def postnl_csv(ids: list[int]) -> dict:
+    return _wrap(verzenden.postnl_csv, _need_db(), ids)
+
+
+def labels_lezen(bestand: str, ids: list[int]) -> list[dict]:
+    """Reads the PDF from PostNL and proposes whose label each page is."""
+    global _labels
+    from . import vellen
+
+    data = _bytes(bestand)
+    out = _wrap(verzenden.match_labels, _need_db(), _wrap(vellen.label_texts, data), ids)
+    _labels = data
+    return out
+
+
+def vellen_maken(ids: list[int], campagne_id: int, campagne: str, labels: dict) -> dict:
+    """One PDF for all. `labels`: {participant: page of the PostNL PDF}; without one the sheet gets a plain address label."""
+    from pypdf import PdfWriter
+
+    from . import vellen
+
+    d = _need_db()
+    if not ids:
+        raise UserError("Kies minstens één deelnemer.")
+    chosen = {int(k): int(v) for k, v in labels.items()}
+    pages = _wrap(vellen.read_labels, _labels) if _labels and chosen else []
+    if len(set(chosen.values())) != len(chosen):
+        raise UserError("Een PostNL-label is aan twee deelnemers toegewezen.")
+    if any(not 0 <= v < len(pages) for v in chosen.values()):
+        raise UserError("Een gekozen PostNL-label bestaat niet (meer); lees de PDF opnieuw in.")
+    settings = verzenden.settings(d, campagne_id)
+    writer = PdfWriter()
+    total = 0
+    for pid in ids:
+        p = _wrap(d.participant, pid)
+        if p["campagne_id"] != campagne_id or not p["uitnodiging_url"] or p["gestopt_op"]:
+            raise UserError(f"Deelnemer {pid} ({p['naam']}) heeft geen geldige uitnodiging voor deze campagne.")
+        try:
+            total += vellen.make(writer, campaign=campagne, url=p["uitnodiging_url"], address=verzenden.address(p),
+                                 ref=verzenden.reference(d, pid), settings=settings,
+                                 label=pages[chosen[pid]] if pid in chosen else None, shift=_shift())
+        except db.VaultError as e:
+            raise UserError(f"{p['naam'] or pid}: {e}.") from e
+    data = vellen.finish(writer)
+    for pid in ids:  # only now: an error above leaves no trace of sheets that were never made
+        verzenden.record_sheet(d, pid, "met PostNL-label" if pid in chosen else "met adreslabel")
+    return {"bestand": _b64(data), "aantal": len(ids), "paginas": total}
+
+
+def testvel() -> dict:
+    from . import vellen
+
+    return {"bestand": _b64(vellen.test_sheet(_shift()))}
+
+
 # ---- dispatch --------------------------------------------------------------------------------------------------------
 
 FUNCTIONS = {f.__name__: f for f in [
     versie, sleutel_maken, sleutel_beschermen, sleutel_ontgrendelen, sleutel_laden, info, kluis_nieuw, kluis_openen,
     kluis_opslaan, ontvanger_toevoegen, ontvanger_verwijderen, vergrendelen, deelnemers, toevoegen, wijzigen, verwijderen,
     stoppen, importeer_csv, exporteer_csv, logboek, uitnodigingen_vastleggen, sjabloon, sjabloon_opslaan, mails, eml_zip,
-    samenvoeg_csv, gemaild,
+    samenvoeg_csv, gemaild, verzendinstellingen, verzendinstellingen_opslaan, printer_opslaan, zendingen, postnl_csv,
+    labels_lezen, vellen_maken, testvel,
 ]}
 
 

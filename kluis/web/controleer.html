@@ -85,7 +85,8 @@ python kluis/controleer.py https://kluis.energiegedrag.nl/</pre>
 <code>controleer.py</code> bouwt de kluis, haalt elk bestand van de server en meldt elk verschil.</li>
 <li><strong>Pyodide:</strong> Python in de browser komt uit een vastgepinde Pyodide-release. De runtime wordt bij het bouwen
 gecontroleerd tegen <code>kluis/pyodide-sha256.json</code>, elk pakket tegen de hash in <code>pyodide-lock.json</code>, en de
-browser controleert de pakketten bij het laden nog eens.</li>
+browser controleert de pakketten bij het laden nog eens. De bibliotheken voor de verzendvellen (<code>pypdf</code> en
+<code>segno</code>) komen van PyPI en worden op dezelfde manier gecontroleerd, tegen de hashes in <code>maak.py</code>.</li>
 </ol>
 </section>
 

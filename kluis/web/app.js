@@ -184,6 +184,7 @@ const state = {
   online: navigator.onLine,
   memoryToken: null,
   lastMails: null,
+  ship: { campaign: null, mode: "postnl", onlyNew: true, skip: new Set(), labels: null, assigned: {}, edit: null, note: null },
 };
 
 function status() {
@@ -527,6 +528,7 @@ const TABS = [
   ["deelnemers", "Deelnemers"],
   ["uitnodigen", "Uitnodigen"],
   ["mail", "Mailen"],
+  ["versturen", "Versturen"],
   ["sleutels", "Sleutels"],
   ["server", "Server en back-up"],
   ["logboek", "Logboek"],
@@ -573,7 +575,7 @@ function render() {
     h("span", { class: "spacer" }),
     h("button", { type: "button", onclick: lock }, "Vergrendelen"),
   );
-  const body = { deelnemers: participantsTab, uitnodigen: inviteTab, mail: mailTab, sleutels: keysTab, server: serverTab, logboek: logTab }[state.tab]();
+  const body = { deelnemers: participantsTab, uitnodigen: inviteTab, mail: mailTab, versturen: shipTab, sleutels: keysTab, server: serverTab, logboek: logTab }[state.tab]();
   const counts = state.info.per_status;
   show(
     h("div", {},
@@ -778,6 +780,200 @@ function mailTab() {
         ),
         out,
       ],
+    ),
+  );
+}
+
+// ---- shipping: the box with the devices ------------------------------------------------------------------------------
+// Addresses go only to files that the campaign manager downloads: the import file for PostNL and the sheets (PDF).
+
+const SHIP_FIELDS = [
+  ["organisatie", "Naam van de organisatie (ondertekening)", 1],
+  ["hulp", "Hulp: waar kan de deelnemer terecht?", 2],
+  ["inhoud", "Inhoud van de doos (één regel per onderdeel)", 5],
+  ["afzender", "Adres van de afzender (alleen op een eigen adreslabel)", 4],
+  ["retouradres", "Retouradres", 4],
+];
+const SHIP_CHOICES = [
+  ["taal", "Taal van het vel", [["nl", "Nederlands"], ["en", "Engels"]]],
+  ["retour", "Retourlabel (een tweede vel)", [["nee", "Nee: één vel per deelnemer"], ["ja", "Ja: een tweede vel met retourlabel"]]],
+  ["retour_soort", "Soort retour", [["antwoordnummer", "Antwoordnummer: jij betaalt"], ["adres", "Gewoon adres: de deelnemer plakt postzegels"]]],
+];
+
+/** The settings of one campaign, or of all (0). Empty means: as in the defaults. */
+function shipSettingsForm(campaign, s, done) {
+  const inputs = {};
+  const pick = ([key, label, options]) => {
+    const inherited = options.find(([v]) => v === s.geldend[key])?.[1];
+    const el = h("select", { id: "v-" + key }, h("option", { value: "" }, `Standaard${s.eigen[key] ? "" : ` (${inherited})`}`), options.map(([v, text]) => h("option", { value: v, selected: s.eigen[key] === v }, text)));
+    inputs[key] = el;
+    return [h("label", { for: "v-" + key }, label), el];
+  };
+  const write = ([key, label, rows]) => {
+    const placeholder = campaign && !s.eigen[key] && s.geldend[key] ? `Standaard: ${s.geldend[key]}` : "";
+    const el = rows === 1 ? h("input", { id: "v-" + key, value: s.eigen[key], placeholder }) : h("textarea", { id: "v-" + key, rows, placeholder }, s.eigen[key]);
+    inputs[key] = el;
+    return [h("label", { for: "v-" + key }, label), el];
+  };
+  const ok = h("button", { type: "button", class: "primary" }, "Opslaan");
+  ok.onclick = () =>
+    guarded(ok, async () => {
+      const velden = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
+      state.ship.edit = null;
+      await changed(() => py("verzendinstellingen_opslaan", { campagne_id: campaign, velden }));
+    });
+  return h("div", {},
+    h("p", { class: "small muted" }, campaign ? "Wat je leeg laat, komt uit de standaard voor alle campagnes." : "Geldt voor elke campagne die zelf niets anders invult."),
+    SHIP_FIELDS.slice(0, 3).map(write), pick(SHIP_CHOICES[0]), write(SHIP_FIELDS[3]), SHIP_CHOICES.slice(1).map(pick), write(SHIP_FIELDS[4]),
+    h("p", { class: "small muted" }, "Een vooraf betaald PostNL-label kan hier niet: zo'n label verloopt al na een paar dagen, terwijl de doos pas na de metingen terugkomt."),
+    h("div", { class: "row" }, ok, h("button", { type: "button", onclick: done }, "Annuleren")),
+  );
+}
+
+function shipTab() {
+  const box = h("div", {}, h("p", { class: "muted" }, "Laden…"));
+  drawShipTab(box).catch((e) => box.replaceChildren(errorBox(e)));
+  return box;
+}
+
+async function drawShipTab(box) {
+  const ship = state.ship;
+  const all = await py("zendingen");
+  const camps = [...new Set(all.map((z) => z.campagne_id))];
+  if (!camps.includes(ship.campaign)) ship.campaign = camps[0] ?? null;
+  const s = await py("verzendinstellingen", { campagne_id: ship.campaign || 0 });
+  const redraw = () => drawShipTab(box).catch((e) => box.replaceChildren(errorBox(e)));
+  const resetLabels = () => ((ship.labels = null), (ship.assigned = {}));
+
+  const rows = all.filter((z) => z.campagne_id === ship.campaign && (!ship.onlyNew || !z.vel_op));
+  const chosen = rows.filter((z) => !z.fout && !ship.skip.has(z.id));
+  const ids = chosen.map((z) => z.id);
+
+  // 1. who
+  const camp = h("select", { id: "vcamp" }, camps.map((c) => h("option", { value: c, selected: c === ship.campaign }, campaignName(c))));
+  camp.onchange = () => ((ship.campaign = Number(camp.value)), resetLabels(), (ship.edit = null), (ship.note = null), redraw());
+  const onlyNew = h("input", { type: "checkbox", checked: ship.onlyNew });
+  onlyNew.onchange = () => ((ship.onlyNew = onlyNew.checked), resetLabels(), redraw());
+  const people = h("div", { class: "table-wrap" }, h("table", {},
+    h("thead", {}, h("tr", {}, h("th", {}, ""), h("th", {}, "Naam"), h("th", {}, "Plaats"), h("th", {}, "Vel gemaakt"), h("th", {}, "Adres"))),
+    h("tbody", {}, rows.map((z) => {
+      const check = h("input", { type: "checkbox", "aria-label": `Verstuur naar ${z.naam}`, checked: !z.fout && !ship.skip.has(z.id), disabled: Boolean(z.fout) });
+      check.onchange = () => (check.checked ? ship.skip.delete(z.id) : ship.skip.add(z.id), resetLabels(), redraw());
+      return h("tr", {}, h("td", { class: "sel" }, check), h("td", {}, z.naam), h("td", {}, z.plaats), h("td", {}, when(z.vel_op)),
+        h("td", { class: "small" }, z.fout ? [z.fout, " ", h("button", { type: "button", class: "link", onclick: () => editDialog(state.participants.find((p) => p.id === z.id)) }, "Bewerken")] : "in orde"));
+    }))));
+
+  // 2. labels
+  const mode = (value, label) => {
+    const radio = h("input", { type: "radio", name: "vmode", value, checked: ship.mode === value });
+    radio.onchange = () => ((ship.mode = value), redraw());
+    return h("label", { class: "check" }, radio, label);
+  };
+  const csv = h("button", { type: "button", disabled: !ids.length }, `Adressen voor PostNL (${ids.length})`);
+  csv.onclick = () =>
+    guarded(csv, async () => {
+      const r = await changed(() => py("postnl_csv", { ids }));
+      download("postnl-adressen.csv", r.tekst, "text/csv");
+      ship.note = [`${r.aantal} adressen in het bestand.`, ...r.fouten.map((f) => `Niet erin: ${f.naam || f.id}, ${f.fout}.`)];
+      redraw();
+    });
+  const pdf = h("input", { type: "file", accept: "application/pdf,.pdf", id: "vpdf" });
+  const read = h("button", { type: "button", disabled: !ids.length }, "Labels inlezen");
+  read.onclick = () =>
+    guarded(read, async () => {
+      if (!pdf.files[0]) throw new Error("Kies eerst de PDF met labels van PostNL.");
+      ship.labels = await py("labels_lezen", { bestand: bytesToB64(new Uint8Array(await pdf.files[0].arrayBuffer())), ids });
+      ship.assigned = Object.fromEntries(ship.labels.filter((l) => l.deelnemer_id !== null).map((l) => [l.deelnemer_id, l.pagina]));
+      ship.note = null;
+      redraw();
+    });
+  const assign = ship.labels && h("div", {},
+    h("p", { class: "small" }, `${ship.labels.length} labels gelezen. Controleer bij wie ze horen.`),
+    h("div", { class: "table-wrap" }, h("table", {},
+      h("thead", {}, h("tr", {}, h("th", {}, "Naam"), h("th", {}, "Label"), h("th", {}, "Gevonden via"))),
+      h("tbody", {}, chosen.map((z) => {
+        const sel = h("select", { "aria-label": `Label voor ${z.naam}` }, h("option", { value: "" }, "Geen label"),
+          ship.labels.map((l) => h("option", { value: l.pagina, selected: ship.assigned[z.id] === l.pagina }, `Pagina ${l.pagina + 1}`)));
+        sel.onchange = () => (sel.value === "" ? delete ship.assigned[z.id] : (ship.assigned[z.id] = Number(sel.value)), redraw());
+        const found = ship.labels.find((l) => l.deelnemer_id === z.id && l.pagina === ship.assigned[z.id]);
+        return h("tr", {}, h("td", {}, z.naam), h("td", {}, sel), h("td", { class: "small" }, found ? found.hoe : ship.assigned[z.id] === undefined ? "niet gevonden: kies zelf" : "zelf gekozen"));
+      })))));
+
+  // 3. sheets
+  const labels = ship.mode === "postnl" ? Object.fromEntries(ids.filter((id) => ship.assigned[id] !== undefined).map((id) => [id, ship.assigned[id]])) : {};
+  const missing = ship.mode === "postnl" ? ids.length - Object.keys(labels).length : 0;
+  const make = h("button", { type: "button", class: "primary", disabled: !ids.length || missing > 0 }, `Maak vellen voor ${ids.length} deelnemer${ids.length === 1 ? "" : "s"}`);
+  make.onclick = () =>
+    guarded(make, async () => {
+      if (!state.campaigns.some((c) => c.id === ship.campaign)) throw new Error("De naam van de campagne is nog niet opgehaald: verbind eerst met de server (tab Server en back-up).");
+      const r = await changed(() => py("vellen_maken", { ids, campagne_id: ship.campaign, campagne: campaignName(ship.campaign), labels }));
+      download("verzendvellen.pdf", b64ToBytes(r.bestand), "application/pdf");
+      resetLabels();
+      ship.note = [`${r.paginas} vel${r.paginas === 1 ? "" : "len"} voor ${r.aantal} deelnemer${r.aantal === 1 ? "" : "s"}. Print enkelzijdig, op 100%. Verwijder de PDF daarna: hij is niet versleuteld.`];
+      redraw();
+    });
+
+  // settings and printer
+  const g = s.geldend;
+  const editing = ship.edit !== null ? await py("verzendinstellingen", { campagne_id: ship.edit }) : null;
+  const stop = () => ((ship.edit = null), redraw());
+  const px = h("input", { id: "v-px", type: "number", step: "0.5", min: "-10", max: "10", value: s.printer_x });
+  const pyy = h("input", { id: "v-py", type: "number", step: "0.5", min: "-10", max: "10", value: s.printer_y });
+  const test = h("button", { type: "button" }, "Testvel maken");
+  test.onclick = () =>
+    guarded(test, async () => {
+      await changed(() => py("printer_opslaan", { x: Number(px.value), y: Number(pyy.value) }));
+      download("testvel.pdf", b64ToBytes((await py("testvel")).bestand), "application/pdf");
+    });
+
+  box.replaceChildren(
+    ship.note ? h("div", { class: "notice", role: "status" }, ship.note.map((n) => h("p", { class: "small" }, n))) : "",
+    h("div", { class: "grid2" },
+      h("section", { class: "panel" },
+        h("h2", {}, "1. Voor wie"),
+        camps.length === 0 ? h("p", { class: "muted" }, "Nog niemand uitgenodigd. Een vel heeft de persoonlijke uitnodiging nodig.") : [
+          h("label", { for: "vcamp" }, "Campagne"), camp,
+          h("label", { class: "check" }, onlyNew, "Alleen wie nog geen vel heeft"),
+          rows.length ? people : h("p", { class: "muted" }, "Iedereen in deze campagne heeft al een vel."),
+        ],
+        h("h2", { class: "gap-top" }, "2. Adreslabel"),
+        mode("postnl", "Label met barcode van PostNL"),
+        mode("eigen", "Eigen label met alleen het adres (PostNL-punt of postzegels)"),
+        ship.mode === "postnl" && [
+          h("p", { class: "small muted" }, "Importeer het adressenbestand in Mijn PostNL Zakelijk (kies Alleen ontvangers), koop de labels en download ze als PDF op A6, één per pagina. Een label is maar een paar dagen geldig: doe dit vlak voor het versturen."),
+          h("div", { class: "row" }, csv),
+          h("label", { for: "vpdf" }, "PDF met labels"), pdf,
+          h("div", { class: "row" }, read),
+          assign,
+        ],
+        h("h2", { class: "gap-top" }, "3. Vellen"),
+        h("p", { class: "small muted" }, "Printen op A4 met één lostrekbaar etiket van 150 × 100 mm linksonder (bijvoorbeeld WS4901T). Het label gaat op de doos, de rest van het vel erin."),
+        missing > 0 && h("p", { class: "small notice" }, `Nog ${missing} deelnemer${missing === 1 ? "" : "s"} zonder label. Wijs een label toe of haal het vinkje weg bij stap 1.`),
+        h("div", { class: "row" }, make),
+      ),
+      h("div", {},
+        h("section", { class: "panel" },
+          h("h2", {}, editing ? (ship.edit ? `Instellingen van ${campaignName(ship.edit)}` : "Standaard voor alle campagnes") : "Wat er op het vel staat"),
+          editing ? shipSettingsForm(ship.edit, editing, stop) : [
+            h("ul", { class: "small" },
+              h("li", {}, "Organisatie: ", g.organisatie || "niet ingevuld"),
+              h("li", {}, "Hulp: ", g.hulp || "niet ingevuld"),
+              h("li", {}, "Inhoud: ", g.inhoud ? g.inhoud.split("\n").join(", ") : "niet ingevuld"),
+              h("li", {}, "Taal: ", g.taal === "en" ? "Engels" : "Nederlands"),
+              h("li", {}, "Retourlabel: ", g.retour === "ja" ? `ja, ${g.retour_soort === "adres" ? "gewoon adres" : "antwoordnummer"}: ${g.retouradres.split("\n").join(", ") || "adres nog niet ingevuld"}` : "nee, dus één vel per deelnemer")),
+            h("div", { class: "row" },
+              ship.campaign && h("button", { type: "button", onclick: () => ((ship.edit = ship.campaign), redraw()) }, "Wijzigen voor deze campagne"),
+              h("button", { type: "button", onclick: () => ((ship.edit = 0), redraw()) }, "Standaard voor alle campagnes")),
+          ],
+        ),
+        h("section", { class: "panel gap-top" },
+          h("h2", {}, "Printer"),
+          h("p", { class: "small muted" }, "Print eerst het testvel op gewoon papier en houd het tegen een stickervel. Zit het kader ernaast, vul dan de verschuiving in."),
+          h("label", { for: "v-px" }, "Verschuiving naar rechts (mm)"), px,
+          h("label", { for: "v-py" }, "Verschuiving naar beneden (mm)"), pyy,
+          h("div", { class: "row" }, test),
+        ),
+      ),
     ),
   );
 }
