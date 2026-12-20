@@ -35,10 +35,10 @@ try:
         for width in (1280, 400):
             page = browser.new_context(viewport={"width": width, "height": 900}, locale="nl-NL").new_page()
             page.set_default_timeout(15000)
-            page.add_init_script("sessionStorage.setItem('cockpit.adminToken', 'test')")
+            page.add_init_script("sessionStorage.setItem('cockpit.adminToken', 'demo')")
             page.route("**/api/admin/accounts/*/invitation", lambda r: r.fulfill(
                 content_type="application/json", body=json.dumps({"account_id": 3, "invitation_url": LINK})))
-            page.goto(URL + "#/campagne/1")
+            page.goto(URL + "#/campagne/2")
             page.get_by_role("button", name="Nieuwe link", exact=True).first.click()
             code = page.locator("svg.qr")
             code.wait_for()
