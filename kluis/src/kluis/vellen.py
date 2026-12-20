@@ -18,12 +18,13 @@ from pypdf.errors import PyPdfError
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from .db import VaultError
+from .verzenden import box
 
 MM = 72 / 25.4
 PAGE_W, PAGE_H = 210.0, 297.0
 LABEL = (10.0, 187.0, 150.0, 100.0)  # x, y from the top, width, height
 LEFT, WIDTH = 14.0, 182.0
-TEXT_END = 174.0  # the text stops above the label and the line for the sender
+TEXT_END = 176.0  # the next line of text would start here; the line for the sender is at 178
 
 # Widths of Helvetica and Helvetica-Bold (1/1000 em) for the printable ASCII characters; the standard PDF fonts.
 _R = [
@@ -49,7 +50,8 @@ TEXTS = {
         "stappen": ["Scan de QR-code met de camera van uw telefoon.", "Installeer de app en open daarna de uitnodiging.",
                     "Volg de app om de meetapparaten aan te sluiten."],
         "persoonlijk": "Deze code is persoonlijk. Geef dit vel niet aan anderen. Kreeg u ook een e-mail met een uitnodiging? Dat is dezelfde.",
-        "uitnodiging": "Uw uitnodiging", "inhoud": "In deze doos", "hulp": "Hulp nodig?", "groet": "Met vriendelijke groet,",
+        "uitnodiging": "Uw uitnodiging", "inhoud": "In deze doos", "hulp": "Hulp nodig?",
+        "ook": "Verder", "compleet": "Kruis aan wat u hebt. Mist er iets? Vraag dan om hulp.", "groet": "Met vriendelijke groet,",
         "kenmerk": "Kenmerk", "vel": "vel {n} van {m}",
         "bewaar": "Bewaar dit vel en de doos", "klaar": "Klaar met meten?",
         "terug": ["U krijgt bericht wanneer de metingen stoppen.", "Doe alles terug in deze doos.",
@@ -63,7 +65,8 @@ TEXTS = {
         "stappen": ["Scan the QR code with the camera of your phone.", "Install the app, then open the invitation.",
                     "Follow the app to connect the measurement devices."],
         "persoonlijk": "This code is personal. Do not give this sheet to others. Did you also get an invitation by e-mail? It is the same one.",
-        "uitnodiging": "Your invitation", "inhoud": "In this box", "hulp": "Need help?", "groet": "Kind regards,",
+        "uitnodiging": "Your invitation", "inhoud": "In this box", "hulp": "Need help?",
+        "ook": "Also", "compleet": "Tick what you have. Is anything missing? Then ask for help.", "groet": "Kind regards,",
         "kenmerk": "Reference", "vel": "sheet {n} of {m}",
         "bewaar": "Keep this sheet and the box", "klaar": "Finished measuring?",
         "terug": ["You will hear from us when the measurements stop.", "Put everything back in this box.",
@@ -141,6 +144,17 @@ class Sheet:
         for i, item in enumerate(items, 1):
             self.text(x, y, mark or f"{i}.", size, True)
             y = self.paragraph(x + 7, y, w - 7, item, size) + 1
+        return y
+
+    def checklist(self, x: float, y: float, w: float, title: str, items: list[str], size: float = 11) -> float:
+        """A heading with a box to tick per item; without items the heading itself gets the box."""
+        if not items:
+            self.rect(x, y + 0.4, 3, 3, stroke=True)
+            return self.paragraph(x + 5, y, w - 5, title, size, True) + 1
+        y = self.paragraph(x, y, w, title, size, True) + 0.8
+        for item in items:
+            self.rect(x, y + 0.4, 3, 3, stroke=True)
+            y = self.paragraph(x + 5, y, w - 5, item, size) + 0.8
         return y
 
     def rect(self, x: float, y: float, w: float, h: float, stroke: bool = False) -> None:
@@ -242,11 +256,11 @@ def _mark(s: Sheet, t: dict, ref: str, n: int, m: int) -> None:
 
 def _check_room(y: float) -> None:
     if y > TEXT_END:
-        raise VaultError("de tekst past niet boven het label; maak de inhoud van de doos of de hulptekst korter")
+        raise VaultError("de tekst past niet boven het label; maak de extra inhoud van de doos of de hulptekst korter")
 
 
 def make(writer: PdfWriter, *, campaign: str, url: str, address: dict, ref: str, settings: dict,
-         label: PageObject | None, shift: tuple[float, float] = (0.0, 0.0)) -> int:
+         label: PageObject | None, devices: list[dict] = (), shift: tuple[float, float] = (0.0, 0.0)) -> int:
     """Adds the sheet (or two) of one participant; returns the number of pages."""
     t = TEXTS[settings["taal"]]
     with_return = settings["retour"] == "ja"
@@ -258,23 +272,32 @@ def make(writer: PdfWriter, *, campaign: str, url: str, address: dict, ref: str,
     total = 2 if with_return else 1
 
     s = Sheet(shift)
-    s.fitting(LEFT, 14, WIDTH, t["welkom"].format(campagne=campaign), 22, True)
+    s.fitting(LEFT, 14, 120, t["welkom"].format(campagne=campaign), 22, True)
     y = s.paragraph(LEFT, 30, 104, t["begin"], 12) + 2
     y = s.steps(LEFT, y, 104, t["stappen"], size=12) + 1
     y = s.paragraph(LEFT, y, 104, t["persoonlijk"], 12)
-    s.qr(130, 31, 64, url)
-    s.text(162 - width(t["uitnodiging"], 12, True) / 2, 98, t["uitnodiging"], 12, True)
-    y = max(y, 104) + 4
-    contents = [line for line in settings["inhoud"].splitlines() if line]
+    s.qr(142, 14, 54, url)
+    s.text(169 - width(t["uitnodiging"], 12, True) / 2, 71, t["uitnodiging"], 12, True)
+    y = max(y, 77) + 4
+    half = (WIDTH - 8) / 2
+    contents = box(devices, settings["taal"])
+    extra = [line for line in settings["inhoud"].splitlines() if line]
+    if extra:
+        contents.append((t["ook"], extra))
     if contents:
         y = s.text(LEFT, y, t["inhoud"], 13, True) + 1
-        y = s.steps(LEFT, y, WIDTH, contents, mark="•", size=12) + 2
+        if settings["hulp"]:
+            y = s.text(LEFT, y, t["compleet"], 11) + 1.5
+        column = half if len(contents) > 1 else WIDTH
+        for i in range(0, len(contents), 2):  # two next to each other
+            y = max(s.checklist(LEFT + j * (column + 8), y, column, *c) for j, c in enumerate(contents[i:i + 2])) + 2.5
+    top = end = y
     if settings["hulp"]:
-        y = s.text(LEFT, y, t["hulp"], 13, True) + 1
-        y = s.paragraph(LEFT, y, WIDTH, settings["hulp"], 12) + 2
-    if settings["organisatie"]:
-        y = s.paragraph(LEFT, y, WIDTH, f"{t['groet']}\n{settings['organisatie']}", 12)
-    _check_room(y)
+        y = s.text(LEFT, y, t["hulp"], 13, True) + 0.5
+        end = s.paragraph(LEFT, y, half if settings["organisatie"] else WIDTH, settings["hulp"], 11)
+    if settings["organisatie"]:  # next to the help text
+        end = max(end, s.paragraph(LEFT + half + 8, top, half, f"{t['groet']}\n{settings['organisatie']}", 11))
+    _check_room(end)
     s.text(LEFT, 178, SENDER_LINE, 10)
     if label is None:
         house = " ".join(x for x in (address["nummer"], address["toevoeging"]) if x)

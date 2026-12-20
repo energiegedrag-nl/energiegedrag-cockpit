@@ -92,7 +92,8 @@ Tab **Versturen** maakt per deelnemer een vel voor in de doos, als PDF. Papier: 
 | Onderwerp | Keuze | Waarom |
 |---|---|---|
 | Waar | In de kluis, niet in de Cockpit | Adressen en uitnodigingslinks staan al hier |
-| Instellingen | Standaard voor de kluis, per campagne te overschrijven: organisatie, hulp, inhoud, taal, afzender, retour | Een retouradres kan een privéadres zijn |
+| Instellingen | Standaard voor de kluis, per campagne te overschrijven: organisatie, hulp, extra inhoud, taal, afzender, retour | Een retouradres kan een privéadres zijn |
+| Inhoud van de doos | De soorten apparaten uit de campagne (`device_types` in `/admin/overview`); per soort de onderdelen uit `box_contents.json` bij de handleiding, via de handleidingenserver | Eén plek: handleiding en vel zeggen hetzelfde, en een andere campagne geeft vanzelf een ander vel |
 | PostNL | Adressenbestand voor Mijn PostNL Zakelijk eruit, PDF met labels erin | Werkt zonder API-sleutel, en adressen gaan niet langs onze server |
 | Zonder PostNL-account | Eigen label met alleen het adres | Een PostNL-punt plakt zijn eigen label, of je plakt postzegels |
 | Label en deelnemer | Op kenmerk, anders op adres; bij twijfel kiest de beheerder zelf | Een verwisseld label stuurt een persoonlijke uitnodiging naar de verkeerde |
@@ -152,6 +153,7 @@ kluis.energiegedrag.nl (nginx, alleen LAN/VPN)
 2. Een container `kluis` naast de Cockpit:
    - build `https://github.com/energiegedrag-nl/energiegedrag-cockpit.git#main` met `dockerfile: kluis/Dockerfile` en build-arg `BUILDKIT_CONTEXT_KEEP_GIT_DIR=1`, zodat de commit in `manifest.json` komt;
    - `API_UPSTREAM: http://api:8080`.
+   - `MANUALS_PAGES: http://needforheat-manual-server:8080`: de pagina's van de handleidingenserver (niet de beheerpoort), voor de inhoud van de doos op de verzendvellen.
 3. Een route op `kluis.energiegedrag.nl` in de reverse proxy, alleen LAN/VPN, plus een DNS-record.
 4. Eerste test in Chrome en Edge (en Firefox): Pyodide-start, OPFS, de duur van scrypt 2^18 in WebAssembly, en een volledige ronde van nieuwe kluis tot uitnodigen en mailen.
 

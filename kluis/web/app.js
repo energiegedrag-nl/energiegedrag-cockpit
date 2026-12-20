@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: EUPL-1.2
 // Local vault: the shell. Screens, storage (OPFS) and the few server requests. All handling of personal data and keys
 // happens in the worker (Python); this file only passes JSON along. Server requests carry no personal data:
-//   GET  /api/admin/overview                        campaigns (names, ids)
+//   GET  /api/admin/overview                        campaigns (names, ids, device types)
 //   POST /api/admin/campaigns/{id}/accounts         {count}: n new accounts, answer: account numbers + links
 //   GET  /api/admin/campaigns/{id}/mail             mail settings of the campaign (enabled by the admin, helpdesk alias)
+//   GET  /manuals/devices/{type}/[box_contents.json]  name of a device type and what is in the box with it (public)
 //   GET/PUT /api/admin/vaults/{kluis_id}            the vault, age-encrypted (the server cannot read it)
 "use strict";
 
@@ -174,6 +175,7 @@ const state = {
   meta: null, // kluis.json
   participants: [],
   campaigns: [],
+  lists: [], // data source lists, with their device types
   tab: "deelnemers",
   selected: new Set(),
   dirty: false,
@@ -184,7 +186,7 @@ const state = {
   online: navigator.onLine,
   memoryToken: null,
   lastMails: null,
-  ship: { campaign: null, mode: "postnl", onlyNew: true, skip: new Set(), labels: null, assigned: {}, edit: null, note: null },
+  ship: { campaign: null, mode: "postnl", onlyNew: true, skip: new Set(), labels: null, assigned: {}, edit: null, note: null, boxes: {} },
 };
 
 function status() {
@@ -542,6 +544,8 @@ async function mainScreen() {
 async function loadCampaigns() {
   const overview = await (await api("GET", "/admin/overview")).json();
   state.campaigns = overview.campaigns;
+  state.lists = overview.data_source_lists || [];
+  state.ship.boxes = {};
   state.campaignError = null;
   render();
 }
@@ -790,7 +794,7 @@ function mailTab() {
 const SHIP_FIELDS = [
   ["organisatie", "Naam van de organisatie (ondertekening)", 1],
   ["hulp", "Hulp: waar kan de deelnemer terecht?", 2],
-  ["inhoud", "Inhoud van de doos (één regel per onderdeel)", 5],
+  ["inhoud", "Extra in de doos, naast de apparaten (één regel per onderdeel)", 3],
   ["afzender", "Adres van de afzender (alleen op een eigen adreslabel)", 4],
   ["retouradres", "Retouradres", 4],
 ];
@@ -799,6 +803,27 @@ const SHIP_CHOICES = [
   ["retour", "Retourlabel (een tweede vel)", [["nee", "Nee: één vel per deelnemer"], ["ja", "Ja: een tweede vel met retourlabel"]]],
   ["retour_soort", "Soort retour", [["antwoordnummer", "Antwoordnummer: jij betaalt"], ["adres", "Gewoon adres: de deelnemer plakt postzegels"]]],
 ];
+
+async function deviceFile(type, file) {
+  const r = await fetch(`manuals/devices/${encodeURIComponent(type)}/${file}`, { cache: "no-cache" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`De handleidingenserver antwoordt niet (HTTP ${r.status}); daar staat wat er in de doos hoort.`);
+  return r.json();
+}
+
+/** What is in the box: the device types of the campaign, with name and parts from the manual server. */
+async function boxOf(campaign) {
+  const ship = state.ship;
+  if (ship.boxes[campaign]) return ship.boxes[campaign];
+  const c = state.campaigns.find((x) => x.id === campaign);
+  if (!c) throw new Error("Verbind eerst met de server (tab Server en back-up); daar staat welke apparaten bij de campagne horen.");
+  const types = state.lists.find((l) => l.id === c.data_source_list_id)?.device_types;
+  if (!types) throw new Error("De NeedForHeat-server geeft nog niet door welke apparaten bij de campagne horen; werk die server bij.");
+  return (ship.boxes[campaign] = await Promise.all([...new Set(types)].map(async (type) => {
+    const [namen, inhoud] = await Promise.all([deviceFile(type, ""), deviceFile(type, "box_contents.json")]);
+    return { type, aantal: types.filter((t) => t === type).length, namen: namen || {}, inhoud };
+  })));
+}
 
 /** The settings of one campaign, or of all (0). Empty means: as in the defaults. */
 function shipSettingsForm(campaign, s, done) {
@@ -842,6 +867,15 @@ async function drawShipTab(box) {
   const camps = [...new Set(all.map((z) => z.campagne_id))];
   if (!camps.includes(ship.campaign)) ship.campaign = camps[0] ?? null;
   const s = await py("verzendinstellingen", { campagne_id: ship.campaign || 0 });
+  let devices = [], boxError = "";
+  if (ship.campaign) {
+    try {
+      devices = await boxOf(ship.campaign);
+    } catch (e) {
+      boxError = e.message;
+    }
+  }
+  const inLanguage = (texts) => Object.entries(texts || {}).find(([k]) => k.split("-")[0] === s.geldend.taal)?.[1];
   const redraw = () => drawShipTab(box).catch((e) => box.replaceChildren(errorBox(e)));
   const resetLabels = () => ((ship.labels = null), (ship.assigned = {}));
 
@@ -906,7 +940,8 @@ async function drawShipTab(box) {
   make.onclick = () =>
     guarded(make, async () => {
       if (!state.campaigns.some((c) => c.id === ship.campaign)) throw new Error("De naam van de campagne is nog niet opgehaald: verbind eerst met de server (tab Server en back-up).");
-      const r = await changed(() => py("vellen_maken", { ids, campagne_id: ship.campaign, campagne: campaignName(ship.campaign), labels }));
+      const apparaten = await boxOf(ship.campaign);
+      const r = await changed(() => py("vellen_maken", { ids, campagne_id: ship.campaign, campagne: campaignName(ship.campaign), labels, apparaten }));
       download("verzendvellen.pdf", b64ToBytes(r.bestand), "application/pdf");
       resetLabels();
       ship.note = [`${r.paginas} vel${r.paginas === 1 ? "" : "len"} voor ${r.aantal} deelnemer${r.aantal === 1 ? "" : "s"}. Print enkelzijdig, op 100%. Verwijder de PDF daarna: hij is niet versleuteld.`];
@@ -958,9 +993,13 @@ async function drawShipTab(box) {
             h("ul", { class: "small" },
               h("li", {}, "Organisatie: ", g.organisatie || "niet ingevuld"),
               h("li", {}, "Hulp: ", g.hulp || "niet ingevuld"),
-              h("li", {}, "Inhoud: ", g.inhoud ? g.inhoud.split("\n").join(", ") : "niet ingevuld"),
+              devices.map((d) => h("li", {}, `${d.aantal} × ${inLanguage(d.namen) || d.type}: `, inLanguage(d.inhoud)?.join(", ") || h("strong", {}, "inhoud niet beschreven"))),
+              boxError && h("li", {}, h("strong", {}, "Apparaten: "), boxError),
+              h("li", {}, "Extra in de doos: ", g.inhoud ? g.inhoud.split("\n").join(", ") : "niets"),
               h("li", {}, "Taal: ", g.taal === "en" ? "Engels" : "Nederlands"),
               h("li", {}, "Retourlabel: ", g.retour === "ja" ? `ja, ${g.retour_soort === "adres" ? "gewoon adres" : "antwoordnummer"}: ${g.retouradres.split("\n").join(", ") || "adres nog niet ingevuld"}` : "nee, dus één vel per deelnemer")),
+            h("p", { class: "small muted" }, "De apparaten komen uit de campagne, en wat erbij hoort uit de handleiding van elk apparaat."),
+            devices.some((d) => !inLanguage(d.inhoud)) && h("p", { class: "small notice" }, "Van een apparaat is niet beschreven wat erbij hoort: alleen de naam komt op het vel. Vul het aan in box_contents.json bij de handleiding, of zet het bij Extra in de doos."),
             h("div", { class: "row" },
               ship.campaign && h("button", { type: "button", onclick: () => ((ship.edit = ship.campaign), redraw()) }, "Wijzigen voor deze campagne"),
               h("button", { type: "button", onclick: () => ((ship.edit = 0), redraw()) }, "Standaard voor alle campagnes")),

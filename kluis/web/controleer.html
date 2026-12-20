@@ -31,7 +31,8 @@ accountnummers.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Verzoek</th><th>Wat gaat er heen</th><th>Wat komt terug</th></tr></thead>
 <tbody>
-<tr><td><code>GET /api/admin/overview</code></td><td>niets</td><td>campagnes (namen, nummers)</td></tr>
+<tr><td><code>GET /api/admin/overview</code></td><td>niets</td><td>campagnes (namen, nummers, soorten apparaten)</td></tr>
+<tr><td><code>GET /manuals/devices/…</code></td><td>niets (de soort apparaat)</td><td>naam van het apparaat en wat erbij in de doos hoort</td></tr>
 <tr><td><code>POST /api/admin/campaigns/{id}/accounts</code></td><td>alleen een <em>aantal</em></td><td>nieuwe accountnummers en uitnodigingslinks</td></tr>
 <tr><td><code>GET /api/admin/campaigns/{id}/mail</code></td><td>niets</td><td>staat de mailfaciliteit aan, helpdeskadres</td></tr>
 <tr><td><code>PUT /api/admin/vaults/{kluis-id}</code></td><td>de kluis, versleuteld (age)</td><td>versienummer</td></tr>

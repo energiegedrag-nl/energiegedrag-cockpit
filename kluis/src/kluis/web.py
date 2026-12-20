@@ -342,8 +342,8 @@ def labels_lezen(bestand: str, ids: list[int]) -> list[dict]:
     return out
 
 
-def vellen_maken(ids: list[int], campagne_id: int, campagne: str, labels: dict) -> dict:
-    """One PDF for all. `labels`: {participant: page of the PostNL PDF}; without one the sheet gets a plain address label."""
+def vellen_maken(ids: list[int], campagne_id: int, campagne: str, labels: dict, apparaten: list[dict]) -> dict:
+    """One PDF for all. `apparaten`: what is in the box, see verzenden.box. `labels`: {participant: page of the PostNL PDF}; without one the sheet gets a plain address label."""
     from pypdf import PdfWriter
 
     from . import vellen
@@ -367,7 +367,7 @@ def vellen_maken(ids: list[int], campagne_id: int, campagne: str, labels: dict) 
         try:
             total += vellen.make(writer, campaign=campagne, url=p["uitnodiging_url"], address=verzenden.address(p),
                                  ref=verzenden.reference(d, pid), settings=settings,
-                                 label=pages[chosen[pid]] if pid in chosen else None, shift=_shift())
+                                 label=pages[chosen[pid]] if pid in chosen else None, devices=apparaten, shift=_shift())
         except db.VaultError as e:
             raise UserError(f"{p['naam'] or pid}: {e}.") from e
     data = vellen.finish(writer)

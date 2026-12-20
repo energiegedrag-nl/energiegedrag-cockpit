@@ -24,8 +24,16 @@ OVERVIEW = {
         {"id": 1, "name": "Voorbeeld proef", "app": "NeedForHeat", "info_url": "https://manuals.energiegedrag.nl/proef", "start_time": NOW - 200 * D,
          "end_time": NOW - 100 * D, "state": "ended", "data_source_list_id": 1, "data_source_list": "Thuis basis", "accounts": 3, "activated": 3},
     ],
-    "data_source_lists": [{"id": 1, "name": "Thuis basis", "items": 3}],
+    "data_source_lists": [{"id": 1, "name": "Thuis basis", "items": 3, "device_types": ["P1-Reader", "Living-Room-Module"]}],
     "generated_at": NOW,
+}
+# As the manual server gives them: display_names.json and box_contents.json per device type (sample texts).
+MANUALS = {
+    "P1-Reader": ({"nl-NL": "slimmemetermodule", "en-US": "smart meter module"},
+                  {"nl-NL": ["module met scherm", "aansluitblok", "korte P1-kabel"], "en-US": ["module with screen", "connector block", "short P1 cable"]}),
+    "Living-Room-Module": ({"nl-NL": "woonkamermodule", "en-US": "living room module"},
+                           {"nl-NL": ["module met scherm", "batterijhouder met 3 AAA-batterijen", "CO₂-sensor met kabeltje"],
+                            "en-US": ["module with screen", "battery holder with 3 AAA batteries", "CO₂ sensor with cable"]}),
 }
 SOURCES = [
     {"id": 11, "category": "device_type", "name": "P1-Reader", "upload_schedule": "0 */1 * * *", "notification_threshold": "P1D"},
@@ -146,6 +154,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.split("?")[0] == "/config.json":  # links between Cockpit and vault (two origins)
             return self.send_json({"kluis_url": os.environ.get("KLUIS_URL", "http://localhost:5179/"),
                                    "cockpit_url": os.environ.get("COCKPIT_URL", "http://localhost:5178/")})
+        m = re.fullmatch(r"/manuals/devices/([^/]+)/(box_contents\.json)?", self.path)
+        if m:
+            found = MANUALS.get(m.group(1))
+            return self.send_json(found[bool(m.group(2))]) if found else self.send_json({"message": "not found"}, 404)
         if self.path.startswith("/firmware/"):
             rel = self.path[len("/firmware/"):].split("?")[0]
             target = (FIRMWARE / rel).resolve() if FIRMWARE else None

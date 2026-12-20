@@ -48,6 +48,30 @@ def save_settings(d: Database, campaign: int, values: dict) -> None:
     d.log(None, "verzendinstellingen gewijzigd", f"campagne {campaign}" if campaign else "standaard")
 
 
+# ---- what is in the box ----------------------------------------------------------------------------------------------
+
+def box(devices: list[dict], language: str) -> list[tuple[str, list[str]]]:
+    """Per device type of the campaign a heading and its parts, in the language of the sheet.
+
+    `devices`: {"type", "aantal", "namen": {"nl-NL": …}, "inhoud": {"nl-NL": [...]} or None}, as the manual server gives
+    them (display_names.json and box_contents.json). Without a description only the name; the screen warns about that.
+    """
+    def pick(texts: dict | None):
+        return next((v for k, v in (texts or {}).items() if k.split("-")[0] == language and v), None)
+
+    out = []
+    for dev in devices:
+        name = str(pick(dev["namen"]) or dev["type"])
+        parts = pick(dev["inhoud"])
+        if dev["inhoud"] and not parts:
+            raise VaultError(f"de inhoud bij {name} is niet beschreven in de taal van het vel ({language})")
+        name = name[:1].upper() + name[1:]
+        if dev["aantal"] > 1:
+            name = f"{dev['aantal']} × {name}" + ({"nl": ", elk met", "en": ", each with"}[language] if parts else "")
+        out.append((name, [str(p) for p in parts or []]))
+    return out
+
+
 # ---- shipments -------------------------------------------------------------------------------------------------------
 
 def shipment(d: Database, pid: int) -> dict:

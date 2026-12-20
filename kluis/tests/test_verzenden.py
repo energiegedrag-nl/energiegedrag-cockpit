@@ -13,6 +13,10 @@ from kluis.db import Database, VaultError
 
 MM = 72 / 25.4
 URL = "https://example.org/uitnodiging/abc123"
+DEVICES = [
+    {"type": "lrm", "aantal": 1, "namen": {"nl-NL": "woonkamermodule", "en-US": "living room module"}, "inhoud": {"nl-NL": ["module", "sensor"], "en-US": ["module", "sensor"]}},
+    {"type": "p1", "aantal": 2, "namen": {"nl-NL": "slimmemetermodule", "en-US": "smart meter module"}, "inhoud": {"nl-NL": ["module", "P1-kabel"], "en-US": ["module", "P1 cable"]}},
+]
 
 
 @pytest.fixture()
@@ -120,15 +124,15 @@ def test_sheets(web):  # noqa: F811
            for n, c in ((1, "a"), (2, "b"))]
     call(web, "uitnodigingen_vastleggen", campagne_id=2, uitnodigingen=[{"deelnemer_id": i, "account_id": 9000 + i, "url": URL} for i in ids])
     call(web, "verzendinstellingen_opslaan", campagne_id=0, velden={
-        "organisatie": "Stichting Voorbeeld", "inhoud": "1 meter\n1 kabel", "hulp": "hulp@example.org", "retouradres": "Stichting Voorbeeld\nAntwoordnummer 5\n4321 ZZ  DORP"})
+        "organisatie": "Stichting Voorbeeld", "inhoud": "dopsleutel", "hulp": "hulp@example.org", "retouradres": "Stichting Voorbeeld\nAntwoordnummer 5\n4321 ZZ  DORP"})
     assert [z["fout"] for z in call(web, "zendingen")] == ["", ""]
 
     def make(labels):
-        r = call(web, "vellen_maken", ids=ids, campagne_id=2, campagne="Proef", labels=labels)
+        r = call(web, "vellen_maken", ids=ids, campagne_id=2, campagne="Proef", labels=labels, apparaten=DEVICES)
         return r, [p.extract_text() for p in PdfReader(io.BytesIO(base64.b64decode(r["bestand"]))).pages]
 
     def error(**kw):
-        return json.loads(web.call("vellen_maken", json.dumps({"ids": ids, "campagne_id": 2, "campagne": "P", "labels": {}} | kw)))["error"]
+        return json.loads(web.call("vellen_maken", json.dumps({"ids": ids, "campagne_id": 2, "campagne": "P", "labels": {}, "apparaten": DEVICES} | kw)))["error"]
 
     # an error leaves no trace of sheets that were never made
     assert "geldige uitnodiging" in error(campagne_id=3)
@@ -136,6 +140,7 @@ def test_sheets(web):  # noqa: F811
     # standard: one sheet each, no return label, no account number
     r, text = make({})
     assert r["paginas"] == 2 and "Welkom bij Proef" in text[0] and "Testlaan 1" in text[0] and "Testlaan 2" in text[1]
+    assert all(x in text[0] for x in ("Woonkamermodule", "sensor", "2 × Slimmemetermodule, elk met", "P1-kabel", "Verder", "dopsleutel"))
     assert "Retour" not in text[0] and "9001" not in text[0]
     assert all(z["vel_op"] for z in call(web, "zendingen"))
     # with the labels of PostNL, in another order than the participants
@@ -147,11 +152,29 @@ def test_sheets(web):  # noqa: F811
     # with a return label: a second sheet each
     call(web, "verzendinstellingen_opslaan", campagne_id=2, velden={"retour": "ja", "taal": "en"})
     r, text = make({})
-    assert r["paginas"] == 4 and "Welcome to Proef" in text[0] and "Antwoordnummer 5" in text[1]
+    assert r["paginas"] == 4 and "Welcome to Proef" in text[0] and "Living room module" in text[0] and "P1 cable" in text[0] and "Antwoordnummer 5" in text[1]
     call(web, "verzendinstellingen_opslaan", campagne_id=2, velden={"retour": "ja", "retouradres": "Straat 1\n1234 AB X"})
     assert "antwoordnummer" in error()
     call(web, "verzendinstellingen_opslaan", campagne_id=2, velden={"inhoud": "regel\n" * 30})
     assert "past niet" in error()
+
+
+def test_box():
+    assert verzenden.box(DEVICES, "nl")[0] == ("Woonkamermodule", ["module", "sensor"])
+    unknown = {"type": "nieuw-ding", "aantal": 2, "namen": {}, "inhoud": None}
+    assert verzenden.box([unknown], "en") == [("2 × Nieuw-ding", [])]  # only the name; the screen warns
+    with pytest.raises(VaultError, match="taal"):
+        verzenden.box([DEVICES[0] | {"inhoud": {"nl-NL": ["module"]}}], "en")
+
+
+def test_room_for_the_real_sets():
+    """Two modules with three parts each, help and signature fit above the label, in both languages."""
+    parts = ["batterijhouder (BatteryBASE), met 3 AAA-batterijen er al in", "CO₂-sensor (M5Stack CO2L) met kort, gekleurd kabeltje", "module met scherm (M5Stack CoreInk)"]
+    devices = [{"type": t, "aantal": 1, "namen": {}, "inhoud": {"nl-NL": parts, "en-US": parts}} for t in ("woonkamermodule", "slimmemetermodule")]
+    address = {"naam": "A", "straat": "S", "nummer": "1", "toevoeging": "", "postcode": "1234 AB", "plaats": "X"}
+    for taal in ("nl", "en"):
+        settings = verzenden.DEFAULTS | {"taal": taal, "organisatie": "Stichting Voorbeeld", "hulp": "Mail naar hulp@example.org\nof bel 000 000 0000", "inhoud": "batterijhouder voor de slimmemetermodule", "afzender": "", "retouradres": ""}
+        vellen.make(PdfWriter(), campaign="Proef", url=URL, address=address, ref="ABCD2345", settings=settings, label=None, devices=devices)
 
 
 def test_other_alphabets_do_not_break_a_sheet():
