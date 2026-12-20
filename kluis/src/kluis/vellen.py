@@ -280,7 +280,7 @@ def make(writer: PdfWriter, *, campaign: str, url: str, address: dict, ref: str,
     s.text(169 - width(t["uitnodiging"], 12, True) / 2, 71, t["uitnodiging"], 12, True)
     y = max(y, 77) + 4
     half = (WIDTH - 8) / 2
-    contents = box(devices, settings["taal"])
+    contents = box(devices, settings["taal"], settings["opties"])
     extra = [line for line in settings["inhoud"].splitlines() if line]
     if extra:
         contents.append((t["ook"], extra))

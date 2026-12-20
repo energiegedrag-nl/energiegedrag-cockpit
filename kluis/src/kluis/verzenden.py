@@ -16,7 +16,8 @@ import time
 from .db import Database, VaultError
 
 # Per campaign; an empty value means: use the default of the vault (STANDARD), and if that is empty too: DEFAULTS.
-SETTINGS = ["organisatie", "hulp", "inhoud", "taal", "afzender", "retour", "retour_soort", "retouradres"]
+SETTINGS = ["organisatie", "hulp", "inhoud", "opties", "taal", "afzender", "retour", "retour_soort", "retouradres"]
+# "opties": the parts ticked for this campaign, one "device type/option id" per line (box_contents.json, "options").
 DEFAULTS = {"taal": "nl", "retour": "nee", "retour_soort": "antwoordnummer"}
 CHOICES = {"taal": ("nl", "en"), "retour": ("ja", "nee"), "retour_soort": ("antwoordnummer", "adres")}
 STANDARD = 0  # campaign number of the defaults; real campaigns start at 1
@@ -50,21 +51,28 @@ def save_settings(d: Database, campaign: int, values: dict) -> None:
 
 # ---- what is in the box ----------------------------------------------------------------------------------------------
 
-def box(devices: list[dict], language: str) -> list[tuple[str, list[str]]]:
+def box(devices: list[dict], language: str, options: str = "") -> list[tuple[str, list[str]]]:
     """Per device type of the campaign a heading and its parts, in the language of the sheet.
 
     `devices`: {"type", "aantal", "namen": {"nl-NL": …}, "inhoud": {"nl-NL": [...]} or None}, as the manual server gives
-    them (display_names.json and box_contents.json). Without a description only the name; the screen warns about that.
+    them (display_names.json and box_contents.json). `options`: the setting "opties". Without a description only the name; the screen warns about that.
     """
     def pick(texts: dict | None):
         return next((v for k, v in (texts or {}).items() if k.split("-")[0] == language and v), None)
 
+    chosen = set(options.splitlines())
     out = []
     for dev in devices:
         name = str(pick(dev["namen"]) or dev["type"])
         parts = pick(dev["inhoud"])
         if dev["inhoud"] and not parts:
             raise VaultError(f"de inhoud bij {name} is niet beschreven in de taal van het vel ({language})")
+        extra = [o for o in (dev["inhoud"] or {}).get("options", []) if f"{dev['type']}/{o['id']}" in chosen]
+        for o in extra:
+            text = pick({k: v for k, v in o.items() if k != "id"})
+            if not text:
+                raise VaultError(f"de optie {o['id']} bij {name} is niet beschreven in de taal van het vel ({language})")
+            parts = [*parts, text]
         name = name[:1].upper() + name[1:]
         if dev["aantal"] > 1:
             name = f"{dev['aantal']} × {name}" + ({"nl": ", elk met", "en": ", each with"}[language] if parts else "")

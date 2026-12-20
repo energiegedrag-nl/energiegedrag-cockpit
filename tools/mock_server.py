@@ -30,7 +30,9 @@ OVERVIEW = {
 # As the manual server gives them: display_names.json and box_contents.json per device type (sample texts).
 MANUALS = {
     "P1-Reader": ({"nl-NL": "slimmemetermodule", "en-US": "smart meter module"},
-                  {"nl-NL": ["module met scherm", "aansluitblok", "korte P1-kabel"], "en-US": ["module with screen", "connector block", "short P1 cable"]}),
+                  {"nl-NL": ["module met scherm", "aansluitblok", "korte P1-kabel"], "en-US": ["module with screen", "connector block", "short P1 cable"],
+                   "options": [{"id": "batterybase", "nl-NL": "batterijhouder met 3 AAA-batterijen", "en-US": "battery holder with 3 AAA batteries"},
+                               {"id": "usb", "nl-NL": "USB-adapter met USB-C-kabel", "en-US": "USB adapter with USB-C cable"}]}),
     "Living-Room-Module": ({"nl-NL": "woonkamermodule", "en-US": "living room module"},
                            {"nl-NL": ["module met scherm", "batterijhouder met 3 AAA-batterijen", "CO₂-sensor met kabeltje"],
                             "en-US": ["module with screen", "battery holder with 3 AAA batteries", "CO₂ sensor with cable"]}),

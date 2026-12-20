@@ -825,9 +825,22 @@ async function boxOf(campaign) {
   })));
 }
 
+/** The text in the language of the sheet (nl, en) from {"nl-NL": …, "en-US": …}. */
+const textFor = (texts, language) => Object.entries(texts || {}).find(([k]) => k.split("-")[0] === language)?.[1];
+
 /** The settings of one campaign, or of all (0). Empty means: as in the defaults. */
-function shipSettingsForm(campaign, s, done) {
+function shipSettingsForm(campaign, s, devices, done) {
   const inputs = {};
+  // Parts that not every campaign adds: tick them here. The same for every box of the campaign.
+  const ticked = new Set(s.eigen.opties.split("\n").filter(Boolean));
+  const options = devices.filter((d) => d.inhoud?.options?.length).map((d) => h("fieldset", {},
+    h("legend", {}, `Ook meesturen bij de ${textFor(d.namen, s.geldend.taal) || d.type}`),
+    d.inhoud.options.map((o) => {
+      const key = `${d.type}/${o.id}`;
+      const box = h("input", { type: "checkbox", checked: ticked.has(key) });
+      box.onchange = () => (box.checked ? ticked.add(key) : ticked.delete(key));
+      return h("label", { class: "check" }, box, textFor(o, s.geldend.taal) || o.id);
+    })));
   const pick = ([key, label, options]) => {
     const inherited = options.find(([v]) => v === s.geldend[key])?.[1];
     const el = h("select", { id: "v-" + key }, h("option", { value: "" }, `Standaard${s.eigen[key] ? "" : ` (${inherited})`}`), options.map(([v, text]) => h("option", { value: v, selected: s.eigen[key] === v }, text)));
@@ -844,11 +857,13 @@ function shipSettingsForm(campaign, s, done) {
   ok.onclick = () =>
     guarded(ok, async () => {
       const velden = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value]));
+      velden.opties = [...ticked].join("\n");
       state.ship.edit = null;
       await changed(() => py("verzendinstellingen_opslaan", { campagne_id: campaign, velden }));
     });
   return h("div", {},
     h("p", { class: "small muted" }, campaign ? "Wat je leeg laat, komt uit de standaard voor alle campagnes." : "Geldt voor elke campagne die zelf niets anders invult."),
+    options,
     SHIP_FIELDS.slice(0, 3).map(write), pick(SHIP_CHOICES[0]), write(SHIP_FIELDS[3]), SHIP_CHOICES.slice(1).map(pick), write(SHIP_FIELDS[4]),
     h("p", { class: "small muted" }, "Een vooraf betaald PostNL-label kan hier niet: zo'n label verloopt al na een paar dagen, terwijl de doos pas na de metingen terugkomt."),
     h("div", { class: "row" }, ok, h("button", { type: "button", onclick: done }, "Annuleren")),
@@ -875,7 +890,9 @@ async function drawShipTab(box) {
       boxError = e.message;
     }
   }
-  const inLanguage = (texts) => Object.entries(texts || {}).find(([k]) => k.split("-")[0] === s.geldend.taal)?.[1];
+  const inLanguage = (texts) => textFor(texts, s.geldend.taal);
+  const chosenOptions = (d) => (d.inhoud?.options || []).filter((o) => s.geldend.opties.split("\n").includes(`${d.type}/${o.id}`));
+  const parts = (d) => [...(inLanguage(d.inhoud) || []), ...chosenOptions(d).map((o) => inLanguage(o) || o.id)].join(", ");
   const redraw = () => drawShipTab(box).catch((e) => box.replaceChildren(errorBox(e)));
   const resetLabels = () => ((ship.labels = null), (ship.assigned = {}));
 
@@ -989,17 +1006,19 @@ async function drawShipTab(box) {
       h("div", {},
         h("section", { class: "panel" },
           h("h2", {}, editing ? (ship.edit ? `Instellingen van ${campaignName(ship.edit)}` : "Standaard voor alle campagnes") : "Wat er op het vel staat"),
-          editing ? shipSettingsForm(ship.edit, editing, stop) : [
+          editing ? shipSettingsForm(ship.edit, editing, ship.edit ? devices : [], stop) : [
             h("ul", { class: "small" },
               h("li", {}, "Organisatie: ", g.organisatie || "niet ingevuld"),
               h("li", {}, "Hulp: ", g.hulp || "niet ingevuld"),
-              devices.map((d) => h("li", {}, `${d.aantal} × ${inLanguage(d.namen) || d.type}: `, inLanguage(d.inhoud)?.join(", ") || h("strong", {}, "inhoud niet beschreven"))),
+              devices.map((d) => h("li", {}, `${d.aantal} × ${inLanguage(d.namen) || d.type}: `, parts(d) || h("strong", {}, "inhoud niet beschreven"))),
               boxError && h("li", {}, h("strong", {}, "Apparaten: "), boxError),
               h("li", {}, "Extra in de doos: ", g.inhoud ? g.inhoud.split("\n").join(", ") : "niets"),
               h("li", {}, "Taal: ", g.taal === "en" ? "Engels" : "Nederlands"),
               h("li", {}, "Retourlabel: ", g.retour === "ja" ? `ja, ${g.retour_soort === "adres" ? "gewoon adres" : "antwoordnummer"}: ${g.retouradres.split("\n").join(", ") || "adres nog niet ingevuld"}` : "nee, dus één vel per deelnemer")),
             h("p", { class: "small muted" }, "De apparaten komen uit de campagne, en wat erbij hoort uit de handleiding van elk apparaat."),
             devices.some((d) => !inLanguage(d.inhoud)) && h("p", { class: "small notice" }, "Van een apparaat is niet beschreven wat erbij hoort: alleen de naam komt op het vel. Vul het aan in box_contents.json bij de handleiding, of zet het bij Extra in de doos."),
+            devices.filter((d) => d.inhoud?.options?.length && !chosenOptions(d).length).map((d) => h("p", { class: "small notice" },
+              `Bij de ${inLanguage(d.namen) || d.type} kun je ook meesturen: ${d.inhoud.options.map((o) => inLanguage(o) || o.id).join(" of ")}. Niets daarvan is aangevinkt voor deze campagne.`)),
             h("div", { class: "row" },
               ship.campaign && h("button", { type: "button", onclick: () => ((ship.edit = ship.campaign), redraw()) }, "Wijzigen voor deze campagne"),
               h("button", { type: "button", onclick: () => ((ship.edit = 0), redraw()) }, "Standaard voor alle campagnes")),

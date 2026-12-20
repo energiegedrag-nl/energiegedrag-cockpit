@@ -94,6 +94,7 @@ Tab **Versturen** maakt per deelnemer een vel voor in de doos, als PDF. Papier: 
 | Waar | In de kluis, niet in de Cockpit | Adressen en uitnodigingslinks staan al hier |
 | Instellingen | Standaard voor de kluis, per campagne te overschrijven: organisatie, hulp, extra inhoud, taal, afzender, retour | Een retouradres kan een privéadres zijn |
 | Inhoud van de doos | De soorten apparaten uit de campagne (`device_types` in `/admin/overview`); per soort de onderdelen uit `box_contents.json` bij de handleiding, via de handleidingenserver | Eén plek: handleiding en vel zeggen hetzelfde, en een andere campagne geeft vanzelf een ander vel |
+| Varianten | Opties per soort apparaat (`options` in `box_contents.json`, zoals BatteryBASE of USB-adapter bij de slimmemetermodule), per campagne aan te vinken | Elke doos van een campagne heeft dezelfde inhoud; deelnemers hoeven vooraf niets op te geven over hun slimme meter |
 | PostNL | Adressenbestand voor Mijn PostNL Zakelijk eruit, PDF met labels erin | Werkt zonder API-sleutel, en adressen gaan niet langs onze server |
 | Zonder PostNL-account | Eigen label met alleen het adres | Een PostNL-punt plakt zijn eigen label, of je plakt postzegels |
 | Label en deelnemer | Op kenmerk, anders op adres; bij twijfel kiest de beheerder zelf | Een verwisseld label stuurt een persoonlijke uitnodiging naar de verkeerde |

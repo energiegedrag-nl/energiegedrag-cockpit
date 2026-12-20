@@ -167,13 +167,22 @@ def test_box():
         verzenden.box([DEVICES[0] | {"inhoud": {"nl-NL": ["module"]}}], "en")
 
 
+def test_options():
+    dev = DEVICES[1] | {"aantal": 1, "inhoud": DEVICES[1]["inhoud"] | {"options": [{"id": "usb", "nl-NL": "adapter", "en-US": "adapter"}, {"id": "bb", "nl-NL": "batterijhouder"}]}}
+    assert verzenden.box([dev], "nl")[0][1] == ["module", "P1-kabel"]
+    assert verzenden.box([dev], "nl", "lrm/usb\np1/bb")[0][1] == ["module", "P1-kabel", "batterijhouder"]  # only its own
+    assert verzenden.box([dev], "en", "p1/usb")[0][1] == ["module", "P1 cable", "adapter"]
+    with pytest.raises(VaultError, match="taal"):
+        verzenden.box([dev], "en", "p1/bb")
+
+
 def test_room_for_the_real_sets():
     """Two modules with three parts each, help and signature fit above the label, in both languages."""
     parts = ["batterijhouder (BatteryBASE), met 3 AAA-batterijen er al in", "CO₂-sensor (M5Stack CO2L) met kort, gekleurd kabeltje", "module met scherm (M5Stack CoreInk)"]
     devices = [{"type": t, "aantal": 1, "namen": {}, "inhoud": {"nl-NL": parts, "en-US": parts}} for t in ("woonkamermodule", "slimmemetermodule")]
     address = {"naam": "A", "straat": "S", "nummer": "1", "toevoeging": "", "postcode": "1234 AB", "plaats": "X"}
     for taal in ("nl", "en"):
-        settings = verzenden.DEFAULTS | {"taal": taal, "organisatie": "Stichting Voorbeeld", "hulp": "Mail naar hulp@example.org\nof bel 000 000 0000", "inhoud": "batterijhouder voor de slimmemetermodule", "afzender": "", "retouradres": ""}
+        settings = verzenden.DEFAULTS | {"taal": taal, "organisatie": "Stichting Voorbeeld", "hulp": "Mail naar hulp@example.org\nof bel 000 000 0000", "inhoud": "batterijhouder voor de slimmemetermodule", "opties": "", "afzender": "", "retouradres": ""}
         vellen.make(PdfWriter(), campaign="Proef", url=URL, address=address, ref="ABCD2345", settings=settings, label=None, devices=devices)
 
 
