@@ -113,7 +113,9 @@ export const api = {
   updateCampaign: (id: number, update: CampaignUpdate) => request<Campaign>("PATCH", `/admin/campaigns/${id}`, update),
   createCampaign: (campaign: NewCampaign) => request<{ id: number }>("POST", "/campaign", campaign),
   invite: (campaignId: number, count: number) => request<Invitation[]>("POST", `/admin/campaigns/${campaignId}/accounts`, { count }),
-  newInvitation: (accountId: number) => request<Invitation>("POST", `/admin/accounts/${accountId}/invitation`),
+  /** A new invitation. For an active participant only with `reinvite`; `revoke_now` ends the old phone's access at once. */
+  newInvitation: (accountId: number, again?: { reinvite: true; revoke_now: boolean }) =>
+    request<Invitation>("POST", `/admin/accounts/${accountId}/invitation`, again),
   campaignMail: (id: number) => request<CampaignMail>("GET", `/admin/campaigns/${id}/mail`),
   setCampaignMail: (id: number, m: CampaignMail) => request<CampaignMail>("PUT", `/admin/campaigns/${id}/mail`, m),
   inventory: () => request<InventoryDevice[]>("GET", "/admin/inventory"),
