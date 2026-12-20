@@ -92,8 +92,7 @@ To-do:
 * test the flash station on hardware;
 * OIDC login with roles and an audit log;
 * invitations and reminders by mail from the server;
-* print an insert sheet per participant for the letterbox parcel: the existing welcome sheet (contents of the box, return instructions) with the QR code of the personal invitation, a peel-off address label and a peel-off return label. Any prepared device can go into any box, because only the sheet is personal;
-* integration with PostNL (not urgent): make shipping and return labels for letterbox parcels from the Cockpit and show the track & trace status per participant. To decide first: which PostNL service and contract, what a return costs compared with a reply number (*antwoordnummer*), and how to keep addresses off our server (they are in the local vault; PostNL does need them);
+* integration with the PostNL API (not urgent): request shipping labels from the local vault instead of exchanging files, and show the track & trace status per participant. Needs an API key from a PostNL business account (Mijn PostNL Zakelijk). Addresses would then pass through our server, so: off by default, on per campaign, nothing stored or logged;
 * export per campaign for analysis.
 
 ## Contributing
