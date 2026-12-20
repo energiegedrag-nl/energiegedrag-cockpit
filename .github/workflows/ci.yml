@@ -27,6 +27,21 @@ jobs:
           name: cockpit-dist
           path: dist
           retention-days: 14
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: QR code of an invitation can be read from the screen (Chrome is on the runner)
+        timeout-minutes: 3
+        run: |
+          pip install playwright==1.63.0 opencv-python-headless
+          python tools/browser_qr.py dist /tmp/schermen
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cockpit-schermen
+          path: /tmp/schermen
+          if-no-files-found: ignore
+          retention-days: 14
 
   docker:
     name: Docker build (no push)
