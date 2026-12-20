@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KLUIS_TAB, api, explain, kluisUrl, openTab } from "../api";
+import { ApiError, KLUIS_TAB, api, explain, kluisUrl, openTab } from "../api";
 import {
   accountStateLabel,
   ago,
@@ -104,16 +104,34 @@ export function CampaignPage({ id }: { id: number }) {
 }
 
 function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; accounts: AccountStatus[]; campaign: string }) {
-  const [renewed, setRenewed] = useState<Invitation | null>(null);
+  const [renewed, setRenewed] = useState<Renewed | null>(null);
   const [renewError, setRenewError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<number | null>(null); // participant for whom "Opnieuw uitnodigen" is open
+  const [revokeNow, setRevokeNow] = useState(false);
   const renew = useMutation({
-    mutationFn: (accountId: number) => api.newInvitation(accountId),
-    onSuccess: (inv) => {
-      setRenewed(inv);
+    mutationFn: ({ id, again }: { id: number; again?: { revoke_now: boolean } }) =>
+      api.newInvitation(id, again && { reinvite: true, revoke_now: again.revoke_now }),
+    onSuccess: (invitation, { again }) => {
+      setRenewed({ invitation, again: !!again, revoked: !!again?.revoke_now });
       setRenewError(null);
+      setAsking(null);
     },
-    onError: (e) => setRenewError(explain(e)),
+    onError: (e, { again }) =>
+      setRenewError(
+        again && e instanceof ApiError && e.status === 409
+          ? t(
+              "Deze server kan een actieve deelnemer nog niet opnieuw uitnodigen. Daarvoor is een server-api met korte uitnodigingscodes nodig.",
+              "This server cannot invite an active participant again yet. That needs a server API with short invitation codes.",
+            )
+          : explain(e),
+      ),
   });
+  const ask = (id: number) => {
+    setAsking(id);
+    setRevokeNow(false);
+    setRenewed(null);
+    setRenewError(null);
+  };
 
   if (status.accounts.length === 0)
     return <p className="panel muted">{t("Nog geen deelnemers. Maak hieronder uitnodigingen aan.", "No participants yet. Create invitations below.")}</p>;
@@ -145,8 +163,15 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
                   <span className={`pill account-${a.state}`}>{accountStateLabel[a.state]}</span>
                   {a.state === "invited" && (
                     <div>
-                      <button type="button" className="link small" disabled={renew.isPending} onClick={() => renew.mutate(a.id)}>
+                      <button type="button" className="link small" disabled={renew.isPending} onClick={() => renew.mutate({ id: a.id })}>
                         {t("Nieuwe link", "New link")}
+                      </button>
+                    </div>
+                  )}
+                  {a.activated_at != null && (
+                    <div>
+                      <button type="button" className="link small" disabled={renew.isPending} onClick={() => ask(a.id)}>
+                        {t("Opnieuw uitnodigen", "Invite again")}
                       </button>
                     </div>
                   )}
@@ -159,23 +184,78 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
           </tbody>
         </table>
       </div>
+      {asking !== null && (
+        <div className="panel">
+          <div className="panel-head">
+            <h2>
+              {t("Deelnemer", "Participant")} {asking} {t("opnieuw uitnodigen", "invite again")}
+            </h2>
+            <button type="button" className="link" onClick={() => setAsking(null)}>
+              {t("Annuleren", "Cancel")}
+            </button>
+          </div>
+          <p>
+            {t(
+              "Voor een nieuwe telefoon, of als de app is verwijderd. De deelnemer krijgt een nieuwe uitnodiging, 14 dagen geldig. Account, metingen en apparaten blijven zoals ze zijn; de apparaten blijven gewoon meten en hoeven niet opnieuw gekoppeld te worden.",
+              "For a new phone, or when the app was removed. The participant gets a new invitation, valid for 14 days. Account, measurements and devices stay as they are; the devices keep measuring and need not be paired again.",
+            )}
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={revokeNow} onChange={(e) => setRevokeNow(e.target.checked)} />
+            {t("Telefoon kwijt of gestolen: oude telefoon nu meteen afsluiten", "Phone lost or stolen: cut off the old phone right now")}
+          </label>
+          <p className="hint">
+            {revokeNow
+              ? t("De oude telefoon heeft meteen geen toegang meer tot de gegevens van deze deelnemer.", "The old phone loses access to this participant's data at once.")
+              : t(
+                  "De oude telefoon blijft werken tot de nieuwe uitnodiging gebruikt is. Wordt die nooit gebruikt, dan verandert er niets.",
+                  "The old phone keeps working until the new invitation is used. If it never is, nothing changes.",
+                )}
+          </p>
+          <div className="row">
+            <button type="button" className="primary" disabled={renew.isPending} onClick={() => renew.mutate({ id: asking, again: { revoke_now: revokeNow } })}>
+              {renew.isPending ? t("Bezig…", "Working…") : t("Nieuwe uitnodiging maken", "Create new invitation")}
+            </button>
+          </div>
+        </div>
+      )}
       {renewError && <p className="error" role="alert">{renewError}</p>}
       {renewed && (
         <div className="panel">
           <div className="panel-head">
             <h2>
-              {t("Nieuwe link voor deelnemer", "New link for participant")} {renewed.account_id}
+              {renewed.again ? t("Nieuwe uitnodiging voor deelnemer", "New invitation for participant") : t("Nieuwe link voor deelnemer", "New link for participant")}{" "}
+              {renewed.invitation.account_id}
             </h2>
             <button type="button" className="link" onClick={() => setRenewed(null)}>
               {t("Sluiten", "Close")}
             </button>
           </div>
-          <InvitationCards campaign={campaign} invitations={[renewed]} />
-          <p className="hint">{t("De oude link blijft ook geldig zolang de deelnemer nog niet geactiveerd is.", "The old link also stays valid as long as the participant has not activated yet.")}</p>
+          <InvitationCards campaign={campaign} invitations={[renewed.invitation]} />
+          <p className="hint">
+            {!renewed.again
+              ? t("De oude link blijft ook geldig zolang de deelnemer nog niet geactiveerd is.", "The old link also stays valid as long as the participant has not activated yet.")
+              : renewed.revoked
+                ? t("14 dagen geldig, één keer te gebruiken. De oude telefoon is afgesloten.", "Valid for 14 days, usable once. The old phone has been cut off.")
+                : t("14 dagen geldig, één keer te gebruiken. De oude telefoon werkt tot deze uitnodiging gebruikt is.", "Valid for 14 days, usable once. The old phone works until this invitation is used.")}
+          </p>
+          <p className="hint">
+            {t(
+              "Gebruik je de lokale kluis voor mail of verzendvel? Maak de nieuwe uitnodiging dan daar: een uitnodiging van hier komt niet in de kluis.",
+              "Do you use the local vault for mail or shipping sheet? Then create the new invitation there: an invitation made here does not reach the vault.",
+            )}
+          </p>
         </div>
       )}
     </>
   );
+}
+
+/** The invitation the server just made, and whether it re-invites an active participant. */
+interface Renewed {
+  invitation: Invitation;
+  again: boolean;
+  revoked: boolean;
 }
 
 function SourceCell({ source, status }: { source: Source; status?: SourceStatus }) {

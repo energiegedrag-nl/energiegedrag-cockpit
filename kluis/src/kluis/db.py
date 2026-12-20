@@ -182,6 +182,20 @@ class Database:
         )
         self.log(pid, "uitgenodigd", f"campagne {campagne_id}, account {account_id}", now=now)
 
+    def record_reinvitation(self, pid: int, url: str, revoked: bool, now: int | None = None) -> None:
+        """A new invitation for a participant who has an account already (new phone, app removed). It has to be mailed
+        again, so gemaild_op is cleared."""
+        p = self.participant(pid)
+        if not p["account_id"]:
+            raise VaultError(f"deelnemer {pid} is nog niet uitgenodigd")
+        now = now or int(time.time())
+        self.conn.execute(
+            "UPDATE deelnemer SET uitnodiging_url = ?, uitgenodigd_op = ?, gemaild_op = NULL, gewijzigd = ? WHERE id = ?",
+            (url, now, now, pid),
+        )
+        old = "oude telefoon meteen afgesloten" if revoked else "oude telefoon werkt tot de nieuwe uitnodiging gebruikt is"
+        self.log(pid, "opnieuw uitgenodigd", f"account {p['account_id']}; {old}", now=now)
+
     def record_mailed(self, pids: list[int], how: str, now: int | None = None) -> None:
         now = now or int(time.time())
         for pid in pids:

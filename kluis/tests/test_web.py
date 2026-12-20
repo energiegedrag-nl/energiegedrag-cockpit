@@ -35,6 +35,8 @@ def test_flow(web):
     anna = call(web, "toevoegen", velden={"naam": "Anna", "email": "anna@example.org"})
     call(web, "importeer_csv", tekst="naam,email\nBert,bert@example.org\n")
     call(web, "uitnodigingen_vastleggen", campagne_id=2, uitnodigingen=[{"deelnemer_id": anna["id"], "account_id": 41, "url": "https://e/i/t"}])
+    call(web, "opnieuw_uitgenodigd", id=anna["id"], url="https://e/a?prod_token=K7QM2XRA9HPT4WEF", afgesloten=False)
+    assert [p["uitnodiging_url"] for p in call(web, "deelnemers") if p["id"] == anna["id"]] == ["https://e/a?prod_token=K7QM2XRA9HPT4WEF"]
     mails = call(web, "mails", ids=[anna["id"]], campagne="Winter", helpdesk="helpdesk-winter@energiegedrag.nl")
     assert mails[0]["mailto"].startswith("mailto:anna@example.org?") and "helpdesk-winter" in mails[0]["tekst"]
     assert json.loads(web.call("mails", json.dumps({"ids": [anna["id"] + 1], "campagne": "Winter"})))["error"].startswith("Deelnemer")

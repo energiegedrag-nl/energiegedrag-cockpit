@@ -32,6 +32,21 @@ def test_participants_csv_and_dump():
         d.import_csv("kolom1,kolom2\na,b\n")
 
 
+def test_reinvitation_replaces_link_and_must_be_mailed_again():
+    d = db.Database.new(["age1qqq"], now=1)
+    pid = d.add({"naam": "Anna", "email": "anna@example.org"}, now=2)
+    with pytest.raises(db.VaultError):
+        d.record_reinvitation(pid, "https://e/a?prod_token=X", revoked=False, now=3)
+    d.record_invitation(pid, 2, 41, "https://e/i/jwt", now=3)
+    d.record_mailed([pid], "eml", now=4)
+    d.record_reinvitation(pid, "https://e/a?prod_token=K7QM2XRA9HPT4WEF", revoked=True, now=5)
+    p = d.participant(pid)
+    assert (p["account_id"], p["uitnodiging_url"], p["uitgenodigd_op"], p["gemaild_op"]) == (41, "https://e/a?prod_token=K7QM2XRA9HPT4WEF", 5, None)
+    assert p["status"] == "uitgenodigd"
+    last = d.history()[0]
+    assert last["actie"] == "opnieuw uitgenodigd" and "meteen afgesloten" in last["details"]
+
+
 def test_mail_forms():
     body = mail.render(mail.DEFAULT_BODY, {"naam": "Anna", "campagne": "Winter", "link": "https://x/y", "helpdesk": "h@x", "afzender": "Team"})
     assert "Beste Anna" in body and "https://x/y" in body and "${" not in body
