@@ -12,7 +12,7 @@ server {
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()" always;
 
     # The vault talks to the API on its own origin. Only what it needs is passed; everything else is 404.
-    location ~ ^/api/(admin/overview|admin/campaigns/[0-9]+/accounts|admin/campaigns/[0-9]+/mail|admin/vaults/[0-9a-f-]+)$ {
+    location ~ ^/api/(admin/overview|admin/campaigns/[0-9]+/accounts|admin/accounts/[0-9]+/invitation|admin/campaigns/[0-9]+/mail|admin/vaults/[0-9a-f-]+)$ {
         rewrite ^/api/(.*)$ /$1 break;
         proxy_pass ${API_UPSTREAM};
         proxy_set_header Host $host;

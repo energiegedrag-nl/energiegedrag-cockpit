@@ -663,6 +663,34 @@ function editDialog(p) {
       fields.map((f) => [h("label", { for: "e-" + f }, f[0].toUpperCase() + f.slice(1)), inputs[f]]),
       h("div", { class: "row" }, saveBtn, del, h("button", { type: "button", onclick: render }, "Terug")),
     ),
+    ...(p.account_id && !p.gestopt_op ? [reinviteSection(p)] : []),
+  );
+}
+
+// A new invitation for someone who has an account already: a new phone, or the app was removed. Only the account
+// number goes to the server; the new link replaces the old one here, ready to be mailed again.
+function reinviteSection(p) {
+  const revoke = h("input", { type: "checkbox", id: "e-afsluiten" });
+  const go = h("button", { type: "button" }, "Nieuwe uitnodiging maken");
+  go.onclick = () =>
+    guarded(go, async () => {
+      let inv;
+      try {
+        inv = await (await api("POST", `/admin/accounts/${p.account_id}/invitation`, { reinvite: true, revoke_now: revoke.checked })).json();
+      } catch (e) {
+        if (e.status === 409) throw new Error("Deze server kan een actieve deelnemer nog niet opnieuw uitnodigen. Daarvoor is een server-api met korte uitnodigingscodes nodig.");
+        throw e;
+      }
+      await changed(() => py("opnieuw_uitgenodigd", { id: p.id, url: inv.invitation_url, afgesloten: revoke.checked }));
+      state.tab = "mail";
+      render();
+    });
+  return h("section", { class: "panel" },
+    h("h2", {}, "Opnieuw uitnodigen"),
+    h("p", {}, "Voor een nieuwe telefoon, of als de app is verwijderd. De nieuwe uitnodiging is 14 dagen geldig en vervangt de oude link hier; mail hem daarna opnieuw. Account, metingen en apparaten blijven zoals ze zijn; de apparaten hoeven niet opnieuw gekoppeld te worden."),
+    h("label", { class: "check", for: "e-afsluiten" }, revoke, " Telefoon kwijt of gestolen: oude telefoon nu meteen afsluiten"),
+    h("p", { class: "small muted" }, "Zonder dit vinkje blijft de oude telefoon werken tot de nieuwe uitnodiging gebruikt is."),
+    h("div", { class: "row" }, go),
   );
 }
 

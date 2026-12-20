@@ -243,7 +243,10 @@ class Handler(SimpleHTTPRequestHandler):
                 inv_event(i, "release", INVENTORY[i]["state"], None, body.get("details", ""))
             return self.send_json({"released": f"device {m.group(1)} archived as {m.group(1)}~{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}"})
         if self.path.endswith("/invitation"):
-            return self.send_json({"account_id": int(self.path.split("/")[-2]), "invitation_url": "https://energiegedrag.nl/nfh/invite/nieuw-voorbeeld"})
+            account = int(self.path.split("/")[-2])
+            if body.get("reinvite"):  # a short invitation code, as the server with invitation codes gives it
+                return self.send_json({"account_id": account, "invitation_url": "https://energiegedrag.nl/nfh/activate?prod_token=K7QM-2XRA-9HPT-4WEF"})
+            return self.send_json({"account_id": account, "invitation_url": "https://energiegedrag.nl/nfh/invite/nieuw-voorbeeld"})
         return self.send_json({"message": "not found"}, 404)
 
     def do_PUT(self):

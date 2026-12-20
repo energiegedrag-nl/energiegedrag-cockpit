@@ -221,6 +221,12 @@ def uitnodigingen_vastleggen(campagne_id: int, uitnodigingen: list[dict]) -> dic
     return {"vastgelegd": len(uitnodigingen)}
 
 
+def opnieuw_uitgenodigd(id: int, url: str, afgesloten: bool) -> dict:
+    """After POST /admin/accounts/{account}/invitation with reinvite: the new link replaces the old one."""
+    _wrap(_need_db().record_reinvitation, id, url, bool(afgesloten))
+    return {"ok": True}
+
+
 # ---- mail ------------------------------------------------------------------------------------------------------------
 
 def sjabloon() -> dict:
@@ -387,9 +393,9 @@ def testvel() -> dict:
 FUNCTIONS = {f.__name__: f for f in [
     versie, sleutel_maken, sleutel_beschermen, sleutel_ontgrendelen, sleutel_laden, info, kluis_nieuw, kluis_openen,
     kluis_opslaan, ontvanger_toevoegen, ontvanger_verwijderen, vergrendelen, deelnemers, toevoegen, wijzigen, verwijderen,
-    stoppen, importeer_csv, exporteer_csv, logboek, uitnodigingen_vastleggen, sjabloon, sjabloon_opslaan, mails, eml_zip,
-    samenvoeg_csv, gemaild, verzendinstellingen, verzendinstellingen_opslaan, printer_opslaan, zendingen, postnl_csv,
-    labels_lezen, vellen_maken, testvel,
+    stoppen, importeer_csv, exporteer_csv, logboek, uitnodigingen_vastleggen, opnieuw_uitgenodigd, sjabloon,
+    sjabloon_opslaan, mails, eml_zip, samenvoeg_csv, gemaild, verzendinstellingen, verzendinstellingen_opslaan,
+    printer_opslaan, zendingen, postnl_csv, labels_lezen, vellen_maken, testvel,
 ]}
 
 

@@ -34,6 +34,7 @@ accountnummers.</p>
 <tr><td><code>GET /api/admin/overview</code></td><td>niets</td><td>campagnes (namen, nummers, soorten apparaten)</td></tr>
 <tr><td><code>GET /manuals/devices/…</code></td><td>niets (de soort apparaat)</td><td>naam van het apparaat en wat erbij in de doos hoort</td></tr>
 <tr><td><code>POST /api/admin/campaigns/{id}/accounts</code></td><td>alleen een <em>aantal</em></td><td>nieuwe accountnummers en uitnodigingslinks</td></tr>
+<tr><td><code>POST /api/admin/accounts/{account}/invitation</code></td><td>een accountnummer en of de oude telefoon meteen af moet</td><td>een nieuwe uitnodigingslink voor dat account</td></tr>
 <tr><td><code>GET /api/admin/campaigns/{id}/mail</code></td><td>niets</td><td>staat de mailfaciliteit aan, helpdeskadres</td></tr>
 <tr><td><code>PUT /api/admin/vaults/{kluis-id}</code></td><td>de kluis, versleuteld (age)</td><td>versienummer</td></tr>
 <tr><td><code>GET /api/admin/vaults/{kluis-id}</code></td><td>niets</td><td>de kluis, versleuteld</td></tr>
@@ -43,7 +44,7 @@ kluis. Je ziet alleen deze verzoeken. Bij <code>accounts</code> staat in de aanv
 de back-up begint met <code>age-encryption.org/v1</code> en is verder onleesbaar. De server weigert alles wat niet zo begint.</p>
 <p><strong>Afgedwongen:</strong> de pagina heeft een Content-Security-Policy (onderaan de kluis onder <em>Wat deze pagina
 mag</em>): alleen deze eigen host, geen formulieren die ergens heen gaan. De webserver van de kluis laat bovendien alleen
-deze vijf API-routes door. Python en de pakketten staan op dezelfde host; er wordt niets van een CDN geladen.</p>
+deze zes API-routes door. Python en de pakketten staan op dezelfde host; er wordt niets van een CDN geladen.</p>
 </section>
 
 <section class="panel">

@@ -59,10 +59,11 @@ Waarom age?
 | Geheime sleutel | OPFS, versleuteld met wachtwoordzin; herstelsleutel offline | alleen de beheerder |
 | Aantal nieuwe accounts | `POST /admin/campaigns/{id}/accounts` | server |
 | Accountnummers en uitnodigingslinks | antwoord van de server; daarna in de kluis | server, sleutelhouders |
+| Opnieuw uitnodigen: accountnummer, oude telefoon meteen afsluiten ja/nee | `POST /admin/accounts/{account}/invitation` | server |
 | Versleutelde kluis | `PUT /admin/vaults/{uuid}` | niemand zonder sleutel; de server ziet grootte en tijdstip |
 | Uitnodigingsmail | eigen mailprogramma van de beheerder | mailprovider van de beheerder |
 
-De nginx van de kluis laat alleen vijf API-routes door; de server weigert kluisbestanden die niet met `age-encryption.org/v1` beginnen (tegen per ongeluk onversleuteld uploaden).
+De nginx van de kluis laat alleen zes API-routes door; de server weigert kluisbestanden die niet met `age-encryption.org/v1` beginnen (tegen per ongeluk onversleuteld uploaden).
 
 ## 5. E-mail en geheimen
 
@@ -117,7 +118,7 @@ Het adressenbestand bevat naam, adres en kenmerk; geen e-mailadres, telefoonnumm
 
 De pagina `controleer.html` in de kluis legt dit uit voor de beheerder. Kort:
 
-1. **Netwerk zelf bekijken:** F12 → Netwerk laat alleen de vijf verzoeken zien; bij uitnodigen staat er alleen `{"count": n}` in.
+1. **Netwerk zelf bekijken:** F12 → Netwerk laat alleen de zes verzoeken zien; bij uitnodigen staat er alleen `{"count": n}` in.
 2. **Content-Security-Policy:** alleen de eigen host, geen formulieren naar buiten, geen CDN. Zowel als `<meta>` (dus deel van de gecontroleerde bestanden) als header.
 3. **Versleuteling zelf controleren:** de kluis downloaden en openen met `age` en `sqlite3`.
 4. **Herkomst:** CI bouwt de kluis op `main` en ondertekent `manifest.json` met `actions/attest-build-provenance`; `gh attestation verify manifest.json --repo energiegedrag-nl/energiegedrag-cockpit`.
@@ -137,7 +138,7 @@ Wat dit **niet** afdekt, en zo ook op de pagina staat:
 
 ```
 kluis.energiegedrag.nl (nginx, alleen LAN/VPN)
-├── index.html, app.js, kluis.css   schil: schermen, OPFS, de vijf API-verzoeken
+├── index.html, app.js, kluis.css   schil: schermen, OPFS, de zes API-verzoeken
 ├── worker.js                       Web Worker: Pyodide + kluis.zip (sha256 uit kluis.json)
 │     └── kluis (Python)            age.py, bech32.py, db.py (SQLite), mail.py, web.py (JSON-facade)
 ├── pyodide/                        runtime + cryptography, cffi, pycparser, six
