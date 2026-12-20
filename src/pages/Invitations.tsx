@@ -1,21 +1,26 @@
 // SPDX-License-Identifier: EUPL-1.2
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
+import { useMemo, useState } from "react";
+import { qrDrawing } from "../qr";
 import type { Invitation } from "../types";
 import { t } from "../preferences";
 
-export function QR({ text, size = 148, alt = t("QR-code van de uitnodigingslink", "QR code of the invitation link") }: { text: string; size?: number; alt?: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    QRCode.toDataURL(text, { margin: 2, width: size, errorCorrectionLevel: "M" })
-      .then((url) => alive && setSrc(url))
-      .catch(() => alive && setSrc(null));
-    return () => {
-      alive = false;
-    };
-  }, [text, size]);
-  return src ? <img className="qr" src={src} width={size} height={size} alt={alt} /> : <div className="qr" style={{ width: size, height: size }} />;
+/** CSS pixels per module on the screen: enough for a phone camera at arm's length, without zooming in. */
+const MODULE_PX = 4;
+
+/**
+ * A QR code. Without `size` it is as large as its contents need (an invitation link is long: about 290 pixels), with
+ * the low correction level, which keeps the modules large: a screen has no stains or folds. With `size` (a printed
+ * label) it has that size and the medium level.
+ */
+export function QR({ text, size, alt = t("QR-code van de uitnodigingslink", "QR code of the invitation link") }: { text: string; size?: number; alt?: string }) {
+  const { modules, path } = useMemo(() => qrDrawing(text, size ? "M" : "L"), [text, size]);
+  const side = size ?? modules * MODULE_PX;
+  return (
+    <svg className="qr" role="img" aria-label={alt} width={side} height={side} viewBox={`0 0 ${modules} ${modules}`} shapeRendering="crispEdges">
+      <path fill="#fff" d={`M0 0h${modules}v${modules}h-${modules}z`} />
+      <path fill="#000" d={path} />
+    </svg>
+  );
 }
 
 export function CopyButton({ text, label = t("Kopieer link", "Copy link") }: { text: string; label?: string }) {
@@ -61,7 +66,7 @@ export function InvitationCards({ campaign, invitations }: { campaign: string; i
       </div>
       <ul className="cards">
         {invitations.map((i) => (
-          <li key={i.account_id} className="card">
+          <li key={i.account_id} className="card invitation-card">
             <QR text={i.invitation_url} />
             <div className="card-body">
               <div className="card-title">
