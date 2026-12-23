@@ -132,7 +132,7 @@ export interface FlashReport {
   firmware: string;
   firmware_version: string;
   force?: boolean;
-  /** Goes to another participant: archive the device row the app activated, remove the account link. */
+  /** Connects again as a new device (same or another participant): archive the device row the app activated, remove the account link. */
   release?: boolean;
   /** Repaired for the same participant: keep the account; the device is returned, ready to ship back. */
   keep_account?: boolean;

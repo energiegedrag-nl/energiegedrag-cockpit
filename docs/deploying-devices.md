@@ -40,10 +40,10 @@ It also shows whether the app has activated the device (*Activated by the app*) 
 
 ## A device comes back
 
-Connect it in the flash station. When the device still belongs to a participant, the station asks **Where does it go?**:
+Connect it in the flash station. When the device still belongs to a participant, the station asks **What happens to that link?**:
 
-* to **another participant**: release. The measurements stay with the old participant; the device gets a new activation secret and label.
-* **After repair**, back to the same participant: the inventory shows it as returned, ready to send back. The new activation secret is passed to the server; the participant connects the device again with the app.
+* **Connect again as a new device**, for the same or another participant: release. The old link stops and the old measurements stay with the old participant; the device gets a new activation secret and label.
+* **Keep the same device after repair**, for the same participant: the inventory shows it as returned, ready to send back. The new activation secret is passed to the server; the participant connects the device again with the app. Not available when the chosen firmware makes it another kind of device (for example a living room module that becomes a P1 reader): it then gets another name.
 
 **Erase only (return)** erases the device without flashing, for devices that leave the stock.
 

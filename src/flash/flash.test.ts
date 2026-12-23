@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: EUPL-1.2
 import { describe, expect, it } from "vitest";
+import { becomesOtherType } from "./firmware";
 import { md5 } from "./md5";
 import { decodeV2, findProvisioning, nameMatchesMac } from "./provisioning";
 
@@ -74,6 +75,16 @@ describe("provisioning payload", () => {
   it("checks the name against the MAC address", () => {
     expect(nameMatchesMac("1A2B-DDEEFF", "aa:bb:cc:dd:ee:ff")).toBe(true);
     expect(nameMatchesMac("1A2B-DDEEF0", "AA:BB:CC:DD:EE:FF")).toBe(false);
+  });
+});
+
+describe("another kind of device", () => {
+  it("is only so when both types are known and differ", () => {
+    expect(becomesOtherType("nfh-co2-occupancy-scd41-m5coreink-firmware", "nfh-p1-reader-firmware")).toBe(true);
+    expect(becomesOtherType("nfh-p1-reader-firmware", "nfh-p1-reader-firmware")).toBe(false);
+    expect(becomesOtherType("", "nfh-p1-reader-firmware")).toBe(false);
+    expect(becomesOtherType(undefined, "nfh-p1-reader-firmware")).toBe(false);
+    expect(becomesOtherType("nfh-p1-reader-firmware", undefined)).toBe(false);
   });
 });
 

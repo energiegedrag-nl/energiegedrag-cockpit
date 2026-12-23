@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, api, explain, getToken } from "../api";
 import { connect, disconnect, eraseAll, FLASH_BAUD, flash, resetAndWatch, SAFE_FLASH_BAUD, serialSupported, type Connection } from "../flash/esp";
-import { loadImages, loadIndex, loadMirrorStatus, refreshMirror, sortFirmware, type FirmwareEntry } from "../flash/firmware";
+import { becomesOtherType, loadImages, loadIndex, loadMirrorStatus, refreshMirror, sortFirmware, type FirmwareEntry } from "../flash/firmware";
 import { findProvisioning, nameMatchesMac, type Provisioning } from "../flash/provisioning";
 import { firmwareLabel, formatDateTime, inventoryStateLabel } from "../format";
 import type { InventoryDevice } from "../types";
@@ -113,8 +113,8 @@ export function FlashStationPage() {
       return false;
     }
   });
-  // A device that is still linked to a participant: where does it go after flashing?
-  const [decision, setDecision] = useState<"release" | "keep" | null>(null);
+  // A device that is still linked to a participant: does it get a new link, or does it stay the same device?
+  const [picked, setPicked] = useState<"release" | "keep" | null>(null);
   const [step, setStep] = useState<Step>({ kind: "idle" });
   const [error, setError] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
@@ -128,6 +128,9 @@ export function FlashStationPage() {
   // Still linked: assigned, shipped or taken in (returned) in the inventory, or activated by the app.
   const linked = known !== null && (known.state === "assigned" || known.state === "shipped" || known.state === "returned" || known.in_use !== null);
   const owner = known?.account_id ?? known?.in_use?.account_id ?? null;
+  // Another kind of device gets another name, so it cannot stay the same device for the participant.
+  const otherType = becomesOtherType(known?.device_type, choice?.device_type);
+  const decision = picked === "keep" && otherType ? null : picked;
   const blocked = linked && decision === null;
   const addLog = (line: string) => setLog((l) => [...l.slice(-300), line]);
 
@@ -166,7 +169,7 @@ export function FlashStationPage() {
     setLog([]);
     setConsoleText("");
     setKnown(null);
-    setDecision(null);
+    setPicked(null);
     setStep({ kind: "connecting" });
     try {
       const c = await connect(addLog, slow ? SAFE_FLASH_BAUD : FLASH_BAUD);
@@ -209,8 +212,8 @@ export function FlashStationPage() {
       if (keep && !secret)
         addLog(
           t(
-            "Let op: geen QR-code gezien, dus het nieuwe activeringsgeheim is niet doorgegeven. Na volledig wissen lukt koppelen bij dezelfde deelnemer dan niet (403): gebruik Vrijgeven en koppel opnieuw met de app.",
-            "Note: no QR code seen, so the new activation secret was not passed on. After a full erase, connecting for the same participant then fails (403): use Release and connect again with the app.",
+            "Let op: geen QR-code gezien, dus het nieuwe activeringsgeheim is niet doorgegeven. Na volledig wissen lukt koppelen bij dezelfde deelnemer dan niet (403): flash nog eens en kies \"Opnieuw koppelen als nieuw apparaat\".",
+            "Note: no QR code seen, so the new activation secret was not passed on. After a full erase, connecting for the same participant then fails (403): flash once more and choose \"Connect again as a new device\".",
           ),
         );
       const device = await api.recordFlash({
@@ -387,26 +390,34 @@ export function FlashStationPage() {
           {connection.current && linked && (
             <fieldset className="warning decision">
               <legend>
-                {t("Dit apparaat is nog van deelnemer", "This device still belongs to participant")} {owner ?? "?"}
+                {t("Dit apparaat is nog gekoppeld aan deelnemer", "This device is still linked to participant")} {owner ?? "?"}
                 {known!.in_use ? t(" (geactiveerd door de app)", " (activated by the app)") : ` (${inventoryStateLabel[known!.state].toLowerCase()})`}.{" "}
-                {t("Waar gaat het heen?", "Where does it go?")}
+                {t("Wat gebeurt er met die koppeling?", "What happens to that link?")}
               </legend>
               <label className="check">
-                <input type="radio" name="decision" checked={decision === "release"} onChange={() => setDecision("release")} /> {t("Naar een", "To")}{" "}
-                <strong>{t("andere deelnemer", "another participant")}</strong>
+                <input type="radio" name="decision" checked={decision === "release"} onChange={() => setPicked("release")} />{" "}
+                <strong>{t("Opnieuw koppelen als nieuw apparaat", "Connect again as a new device")}</strong>
                 {t(
-                  `: vrijgeven. De metingen blijven bij deelnemer ${owner ?? "?"}; de oude koppeling werkt niet meer.`,
-                  `: release. The measurements stay with participant ${owner ?? "?"}; the old link no longer works.`,
+                  `, bij dezelfde of een andere deelnemer. De oude koppeling stopt; de oude metingen blijven bewaard bij deelnemer ${owner ?? "?"}.`,
+                  `, for the same or another participant. The old link stops; the old measurements stay with participant ${owner ?? "?"}.`,
                 )}
               </label>
               <label className="check">
-                <input type="radio" name="decision" checked={decision === "keep"} onChange={() => setDecision("keep")} /> {t("Na reparatie", "After repair")}{" "}
-                <strong>{t(`terug naar deelnemer ${owner ?? "?"}`, `back to participant ${owner ?? "?"}`)}</strong>.{" "}
+                <input type="radio" name="decision" checked={decision === "keep"} disabled={otherType} onChange={() => setPicked("keep")} />{" "}
+                <strong>{t("Zelfde apparaat houden na reparatie", "Keep the same device after repair")}</strong>
                 {t(
-                  "Die koppelt het daarna opnieuw met de app; in de voorraad staat het als ingenomen, klaar om terug te sturen.",
-                  "They connect it again with the app; the inventory shows it as returned, ready to send back.",
+                  `, voor deelnemer ${owner ?? "?"}. Die koppelt het daarna opnieuw met de app; in de voorraad staat het als ingenomen, klaar om terug te sturen.`,
+                  `, for participant ${owner ?? "?"}. They connect it again with the app; the inventory shows it as returned, ready to send back.`,
                 )}
               </label>
+              {otherType && (
+                <p className="small">
+                  {t(
+                    "Zelfde apparaat houden kan hier niet: de gekozen firmware maakt er een ander soort apparaat van, met een nieuwe naam.",
+                    "Keeping the same device is not possible here: the chosen firmware makes it another kind of device, with a new name.",
+                  )}
+                </p>
+              )}
             </fieldset>
           )}
         </div>

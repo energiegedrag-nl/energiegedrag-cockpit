@@ -140,3 +140,11 @@ export async function loadImages(entry: FirmwareEntry, chipFamily: string): Prom
 export function sortFirmware(list: FirmwareEntry[]): FirmwareEntry[] {
   return [...list].sort((a, b) => (b.published_at ?? "").localeCompare(a.published_at ?? "") || Number(a.prerelease) - Number(b.prerelease));
 }
+
+/**
+ * Does this firmware turn a known device into another kind of device? The device name starts with a hash of the device
+ * type, so it then gets another name and cannot stay the same device for its participant. Unknown types: no.
+ */
+export function becomesOtherType(known: string | null | undefined, chosen: string | null | undefined): boolean {
+  return Boolean(known && chosen && known !== chosen);
+}
