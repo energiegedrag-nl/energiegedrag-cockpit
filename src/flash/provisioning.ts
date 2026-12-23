@@ -10,8 +10,8 @@ export interface Provisioning {
   name: string;
   /**
    * Activation secret (proof of possession) as the app sends it to the server: v1 the "pop" string, v2 the 8 PoP bytes
-   * as an unsigned decimal number (needforheat-gearup-app src/lib/provisioning/qrCode.ts). Sent with "terug naar
-   * dezelfde deelnemer", because a full erase gives the device a new secret.
+   * as an unsigned decimal number (needforheat-gearup-app src/lib/provisioning/qrCode.ts). Sent with "Zelfde
+   * apparaat houden na reparatie", because a full erase gives the device a new secret.
    */
   pop: string;
   format: "v1" | "v2";
