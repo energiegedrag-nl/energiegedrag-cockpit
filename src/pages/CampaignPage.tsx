@@ -472,8 +472,8 @@ function SourcesPanel({ sources }: { sources: Source[] }) {
             </tr>
           </thead>
           <tbody>
-            {sources.map((s) => (
-              <tr key={s.id}>
+            {sources.map((s, i) => (
+              <tr key={i}>
                 <td>{s.name || `${t("Bron", "Source")} ${s.id}`}</td>
                 <td>{categoryLabel[s.category] ?? s.category}</td>
                 <td className="mono small">{s.upload_schedule || "–"}</td>
