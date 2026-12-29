@@ -92,6 +92,7 @@ To-do:
 * test the flash station on hardware;
 * OIDC login with roles and an audit log;
 * invitations and reminders by mail from the server;
+* integration with the PostNL API (not urgent): request shipping labels from the local vault instead of exchanging files, and show the track & trace status per participant. Needs an API key from a PostNL business account (Mijn PostNL Zakelijk). Addresses would then pass through our server, so: off by default, on per campaign, nothing stored or logged;
 * export per campaign for analysis.
 
 ## Contributing
