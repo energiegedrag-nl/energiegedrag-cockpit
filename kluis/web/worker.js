@@ -28,6 +28,12 @@ async function start() {
   const zip = await (await fetch(new URL(info.zip, BASE))).arrayBuffer();
   if ((await sha256(zip)) !== info.sha256) throw new Error("kluis.zip klopt niet met kluis.json: niet geladen.");
   pyodide.unpackArchive(zip, "zip", { extractDir: "/home/pyodide/kluis-src" });
+  // Libraries for the shipping sheets (PDF, QR code) that Pyodide does not have. Only unpacked here; imported when used.
+  for (const w of info.wheels) {
+    const data = await (await fetch(new URL(w.file, BASE))).arrayBuffer();
+    if ((await sha256(data)) !== w.sha256) throw new Error(`${w.file} klopt niet met kluis.json: niet geladen.`);
+    pyodide.unpackArchive(data, "zip", { extractDir: "/home/pyodide/kluis-src" });
+  }
   pyodide.runPython("import sys; sys.path.insert(0, '/home/pyodide/kluis-src')");
   const web = pyodide.pyimport("kluis.web");
   call = (name, args) => JSON.parse(web.call(name, JSON.stringify(args ?? {})));

@@ -24,6 +24,22 @@ server {
         return 404;
     }
 
+    # What is in the box per device type, and the names of the types: public files of the manual server. Only those two, on
+    # this origin, so the Content-Security-Policy stays closed. Through a variable plus Docker's resolver, so the vault
+    # starts without a manual server (then this gives a 502).
+    location ~ ^/manuals/devices/([A-Za-z0-9_.-]+)/(box_contents\.json)?$ {
+        limit_except GET { deny all; }
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $manuals_pages ${MANUALS_PAGES};
+        proxy_pass $manuals_pages/devices/$1/$2;
+        proxy_set_header Authorization "";
+        proxy_redirect off;
+        access_log off;
+    }
+    location /manuals/ {
+        return 404;
+    }
+
     # Where the Cockpit lives, for the link back. Not part of the verified build (it is only a link).
     location = /config.json {
         default_type application/json;

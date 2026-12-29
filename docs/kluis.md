@@ -83,6 +83,31 @@ Wat de Cockpit daarvoor maakt:
 - De server stuurt dan via een eigen verzendaccount op de mailserver van energiegedrag.nl. De server ziet ontvanger en inhoud van wat hij verstuurt, en de mailserver logt ontvangers; dat noemt `controleer.html`.
 - De helpdeskalias wordt een doorstuuradres op die mailserver.
 
+## 5a. Versturen: de doos met meetapparaten
+
+Tab **Versturen** maakt per deelnemer een vel voor in de doos, als PDF. Papier: A4 met één lostrekbaar etiket van 150 × 100 mm, linksonder op 10 mm van de randen (bijvoorbeeld WS4901T van Webshoppapier).
+
+- **Vel 1:** de QR-code van de persoonlijke uitnodiging, de inhoud van de doos, en het adreslabel. Het label gaat op de doos, de rest erin. Uitnodiging en adres horen zo altijd bij elkaar, en elke voorbereide module kan in elke doos.
+- **Vel 2, alleen als je het aanzet:** uitleg over terugsturen, en een retourlabel dat het oude adres helemaal bedekt. Standaard uit.
+
+| Onderwerp | Keuze | Waarom |
+|---|---|---|
+| Waar | In de kluis, niet in de Cockpit | Adressen en uitnodigingslinks staan al hier |
+| Instellingen | Standaard voor de kluis, per campagne te overschrijven: organisatie, hulp, extra inhoud, taal, afzender, retour | Een retouradres kan een privéadres zijn |
+| Inhoud van de doos | De soorten apparaten uit de campagne (`device_types` in `/admin/overview`); per soort de onderdelen uit `box_contents.json` bij de handleiding, via de handleidingenserver | Eén plek: handleiding en vel zeggen hetzelfde, en een andere campagne geeft vanzelf een ander vel |
+| Varianten | Opties per soort apparaat (`options` in `box_contents.json`, zoals BatteryBASE of USB-adapter bij de slimmemetermodule), per campagne aan te vinken | Elke doos van een campagne heeft dezelfde inhoud; deelnemers hoeven vooraf niets op te geven over hun slimme meter |
+| PostNL | Adressenbestand voor Mijn PostNL Zakelijk eruit, PDF met labels erin | Werkt zonder API-sleutel, en adressen gaan niet langs onze server |
+| Zonder PostNL-account | Eigen label met alleen het adres | Een PostNL-punt plakt zijn eigen label, of je plakt postzegels |
+| Label en deelnemer | Op kenmerk, anders op adres; bij twijfel kiest de beheerder zelf | Een verwisseld label stuurt een persoonlijke uitnodiging naar de verkeerde |
+| Buitenkant | Een willekeurig kenmerk, nooit het accountnummer | Anders staat op de doos wie bij welke metingen hoort |
+| Retour | Antwoordnummer of gewoon adres | Een vooraf betaald PostNL-label verloopt na een paar dagen |
+
+Het adressenbestand bevat naam, adres en kenmerk; geen e-mailadres, telefoonnummer of accountnummer. Het adressenbestand en de PDF zijn niet versleuteld.
+
+**Nog niet geprobeerd:** de import met een echt account, een echte label-PDF van PostNL, en een print op het stickervel. Het label van PostNL is A6 (148 × 105 mm) en het etiket 100 mm hoog: van de witrand valt boven en onder 2,5 mm buiten het etiket.
+
+**Later:** een koppeling met de API van PostNL, zie de to-do in de README.
+
 ## 6. Herkenbaar anders
 
 - De kluispagina is donker (aubergine) met een vaste, amberkleurige band ("Lokale kluis · persoonsgegevens van proefpersonen, versleuteld op dit apparaat") en een gestippeld amberkleurig kader om de inhoud.
@@ -130,6 +155,7 @@ kluis.energiegedrag.nl (nginx, alleen LAN/VPN)
 2. Een container `kluis` naast de Cockpit:
    - build `https://github.com/energiegedrag-nl/energiegedrag-cockpit.git#main` met `dockerfile: kluis/Dockerfile` en build-arg `BUILDKIT_CONTEXT_KEEP_GIT_DIR=1`, zodat de commit in `manifest.json` komt;
    - `API_UPSTREAM: http://api:8080`.
+   - `MANUALS_PAGES: http://needforheat-manual-server:8080`: de pagina's van de handleidingenserver (niet de beheerpoort), voor de inhoud van de doos op de verzendvellen.
 3. Een route op `kluis.energiegedrag.nl` in de reverse proxy, alleen LAN/VPN, plus een DNS-record.
 4. Eerste test in Chrome en Edge (en Firefox): Pyodide-start, OPFS, de duur van scrypt 2^18 in WebAssembly, en een volledige ronde van nieuwe kluis tot uitnodigen en mailen.
 

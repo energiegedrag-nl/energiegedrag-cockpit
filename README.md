@@ -84,7 +84,8 @@ Ready:
 * campaign overview, creation and settings;
 * invitations with link and QR code, new link for a lost invitation;
 * monitoring per participant and data source, refreshed every minute;
-* flash station (Web Serial, esptool-js) with firmware mirror, labels and device inventory.
+* flash station (Web Serial, esptool-js) with firmware mirror, labels and device inventory;
+* local vault: a sheet per participant for in the box, with the QR code of the invitation, a peel-off address label (also with a label from PostNL) and, if you want, a return label.
 
 To-do:
 * set up apps, device types and data source lists in the Cockpit (now: runbook);

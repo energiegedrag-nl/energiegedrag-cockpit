@@ -67,6 +67,8 @@ button.link { border: none; background: none; color: var(--amber); padding: 0; t
 label { display: block; font-weight: 600; font-size: 0.9em; margin: 10px 0 4px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
 label.check input { width: auto; margin-top: 4px; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px 10px; margin: 12px 0; }
+legend { padding: 0 6px; font-weight: 600; }
 input, select, textarea {
   font: inherit; width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px;
   background: var(--bg); color: var(--fg);
