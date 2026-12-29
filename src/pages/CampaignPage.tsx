@@ -145,9 +145,10 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
             <tr>
               <th>{t("Deelnemer", "Participant")}</th>
               <th>{t("Status", "State")}</th>
-              {status.sources.map((s) => (
-                <th key={s.id} title={`${categoryLabel[s.category] ?? s.category}; ${t("te laat na", "late after")} ${durationLabel(s.notification_threshold)}`}>
+              {status.sources.map((s, i) => (
+                <th key={i} title={`${categoryLabel[s.category] ?? s.category}; ${t("te laat na", "late after")} ${durationLabel(s.notification_threshold)}`}>
                   {s.name || `${t("Bron", "Source")} ${s.id}`}
+                  {repeatNumber(status.sources, i)}
                 </th>
               ))}
             </tr>
@@ -177,7 +178,7 @@ function StatusTable({ status, accounts, campaign }: { status: CampaignStatus; a
                   )}
                 </td>
                 {status.sources.map((s, i) => (
-                  <SourceCell key={s.id} source={s} status={a.sources[i]} />
+                  <SourceCell key={i} source={s} status={a.sources[i]} />
                 ))}
               </tr>
             ))}
@@ -256,6 +257,12 @@ interface Renewed {
   invitation: Invitation;
   again: boolean;
   revoked: boolean;
+}
+
+/** " (2)" for the second time the same type is in the campaign's list, otherwise nothing. */
+function repeatNumber(sources: Source[], index: number): string {
+  const same = (s: Source) => s.id === sources[index].id;
+  return sources.filter(same).length > 1 ? ` (${sources.slice(0, index + 1).filter(same).length})` : "";
 }
 
 function SourceCell({ source, status }: { source: Source; status?: SourceStatus }) {
