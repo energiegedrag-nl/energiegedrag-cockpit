@@ -83,7 +83,7 @@ Stack: TypeScript, React 18, Vite, TanStack Query. API types: [`src/types.ts`](s
 Ready:
 * campaign overview, creation and settings;
 * invitations with link and QR code, new link for a lost invitation;
-* monitoring per participant and data source, refreshed every minute;
+* monitoring per participant and data source, refreshed every minute, also with several devices of one type per participant;
 * flash station (Web Serial, esptool-js) with firmware mirror, labels and device inventory.
 
 To-do:
@@ -98,7 +98,7 @@ To-do:
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
-Project is: _in progress_. First version, not yet deployed.
+Project is: _in progress_. In use on a small scale since the end of 2026.
 
 ## License
 This software is available under the [European Union Public Licence v1.2 (EUPL-1.2)](LICENSE), © 2026 Henri ter Hofte. Source files carry an `SPDX-License-Identifier: EUPL-1.2` header.
