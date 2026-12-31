@@ -12,7 +12,7 @@ Thank you for helping. This repository follows the conventions of [energiegedrag
 
 ## Conventions
 
-- Physical quantities in names follow [physiquant__unit](https://github.com/energiegedrag-nl/physiquant__unit)
+- Physical quantities in names follow [physiquant__unit](https://github.com/henriterhofte/physiquant__unit)
   (for example `temp_in__degC`, `e_use_cum__kWh`, `occupancy__bool`, `heating_mode__cat`).
 - No secrets and no personal data in the repository or its history. Configuration that differs per deployment
   (organisation, domain, keys) comes from settings or environment variables, not from code.
