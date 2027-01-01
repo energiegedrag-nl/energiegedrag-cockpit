@@ -95,7 +95,7 @@ To-do:
 * export per campaign for analysis.
 
 ## Contributing
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See the [general contribution rules](https://github.com/energiegedrag-nl/.github/blob/main/CONTRIBUTING.md) of energiegedrag-nl.
 
 ## Status
 Project is: _in progress_. In use on a small scale since the end of 2026.
